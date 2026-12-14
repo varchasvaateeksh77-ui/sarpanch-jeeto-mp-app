@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 2,
+  "activePanchayatId": "bhopal/berasia/sooraj-pura",
+  "byPanchayat": {
+    "bhopal/berasia/sooraj-pura": {
+      "schemaVersion": 2,
+      "version": 1,
+      "updatedAt": "2026-12-14T14:52:50.661Z",
+      "activePanchayat": {
+        "id": "bhopal/berasia/sooraj-pura",
+        "name": "सूरज पुरा",
+        "tehsil": "बैरसिया जनपद (AC #149)",
+        "district": "भोपाल (मध्य प्रदेश)",
+        "voters": 3500,
+        "isDemo": false,
+        "villages": [
+          "1-सूरजपुरा",
+          "सूरजपुरा",
+          "बाबूखेड़ी",
+          "बाबूखेड़ी",
+          "1-आमल्‍या",
+          "आमल्या",
+          "1-आमल्या",
+          "उमररिया",
+          "1-सिंधोड़ा",
+          "1-सिंथौड़ा",
+          "सिंथौड़ा",
+          "सिंथौड़ा",
+          "सिंधौड़ा",
+          "सिंधौड़ा",
+          "1-सिंघोड़ा",
+          "पीपाखेड़ी"
+        ],
+        "boothNames": {
+          "1": "भाग #1: मा.शा. भवन सूरजपुरा — 1,028 असली वोटर",
+          "2": "भाग #2: शासकीय प्राथमिक शाला भवन, उमरिया — 841 असली वोटर",
+          "3": "भाग #3: शासकीय उच्चतर माध्यमिक विद्यालय, सिंधौड़ा (कक्ष 1) — 795 असली वोटर",
+          "4": "भाग #4: शासकीय उच्चतर माध्यमिक विद्यालय, सिंधौड़ा (कक्ष 2) — 836 असली वोटर"
+        }
+      },
+      "leaning": [],
+      "turnout": [],
+      "voter_tags": [],
+      "caste_overrides": {},
+      "contact_overrides": {},
+      "escalated_families": [],
+      "candidates": [
+        {
+          "id": 1,
+          "name": "आप (उम्मीदवार)",
+          "colour": "#16A34A",
+          "is_me": true,
+          "sort_order": 1,
+          "status": "active"
+        },
+        {
+          "id": 2,
+          "name": "प्रतिद्वंद्वी 1",
+          "colour": "#DC2626",
+          "is_me": false,
+          "sort_order": 2,
+          "status": "active"
+        },
+        {
+          "id": 3,
+          "name": "प्रतिद्वंद्वी 2",
+          "colour": "#7C3AED",
+          "is_me": false,
+          "sort_order": 3,
+          "status": "active"
+        }
+      ],
+      "team": [
+        {
+          "account_id": 1,
+          "name": "आप (उम्मीदवार)",
+          "role": "candidate",
+          "active": true,
+          "removed_at": null
+        }
+      ],
+      "wards": [
+        {
+          "account_id": 1,
+          "ward": 1,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 2,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 3,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 4,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 5,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 6,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 7,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 8,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 9,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 10,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 11,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 12,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 13,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 14,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 15,
+          "active": true
+        },
+        {
+          "account_id": 1,
+          "ward": 16,
+          "active": true
+        }
+      ],
+      "today": {},
+      "live_feed": [
+        {
+          "id": "init-bhopal/berasia/sooraj-pura",
+          "ts": "2026-12-14T14:52:50.662Z",
+          "actor": "कार्यकर्ता (बूथ प्रभारी · वार्ड 1-2)",
+          "action": "LIVE_SYNC_READY",
+          "detail": "सूरज पुरा (बैरसिया जनपद (AC #149), भोपाल (मध्य प्रदेश)) · 3,500 वोटरों का लाइव सर्वर डेटा सक्रिय"
+        }
+      ]
+    }
+  }
+}

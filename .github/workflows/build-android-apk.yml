@@ -33,8 +33,8 @@ jobs:
         run: |
           npm install --legacy-peer-deps
           npm run build
-          # Remove large optional walkthrough videos from APK assets copy to keep APK ~2MB and instant to install
-          rm -rf dist/assets/aistudio/*.mp4 dist/releases
+          # Remove uploaded raw PDFs/screenshots/videos and previous APK copies so APK stays compact (~6MB)
+          rm -rf dist/assets/aistudio dist/releases
 
       - name: Compile, Package, Zipalign & Sign v1+v2+v3 Native Android APK
         run: |
@@ -52,16 +52,16 @@ jobs:
           mkdir -p /tmp/apk-build/obj
           mkdir -p /tmp/apk-build/dex
 
-          # Copy compiled standalone React app + 55 MP Districts places.json into assets/www/
+          # Copy compiled standalone React app + Berasia AC #149 real data + MP booth directory into assets/www/
           cp -r dist/* /tmp/apk-build/assets/www/
 
-          # Create AndroidManifest.xml (Standalone Native App, minSdk 24, targetSdk 34, versionCode 3)
+          # Create AndroidManifest.xml (Standalone Native App, minSdk 24, targetSdk 34, versionCode 4)
           cat << 'EOF' > /tmp/apk-build/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
               package="com.sarpanchjeeto.mp"
-              android:versionCode="3"
-              android:versionName="1.1.0">
+              android:versionCode="4"
+              android:versionName="1.2.0">
 
               <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
               <uses-permission android:name="android.permission.INTERNET" />

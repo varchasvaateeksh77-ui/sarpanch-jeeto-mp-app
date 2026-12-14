@@ -21,9 +21,18 @@ import {
 } from '../utils/eciPdfExtractor';
 import {
   fetchEciCaptchaDirectOrNative,
+  fetchFullAcBoothsClientOrCloud,
   isRunningInStandaloneAndroidApk,
   matchGpToBoothClientSide,
 } from '../utils/eciDirectClient';
+import {
+  BERASIA_AC149_BOOTH_BY_PART,
+  BERASIA_AC149_SUMMARY,
+  getAllRealExtractedPartNumbers,
+  getRealExtractedPart,
+  registerRealExtractedBoothPart,
+} from '../utils/berasiaRealData';
+import { matchesSearchQuery } from '../utils/hindiSearch';
 import { sanitizeEciCaptchaInput } from '../utils/portalStorageEngine';
 
 export interface ActiveBoothRollItem {
@@ -74,6 +83,14 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
   onApplyUpdatedBoothRolls,
   onToast,
 }) => {
+  // Only honor officialPortalReceipt if it belongs to this exact Gram Panchayat
+  const validReceipt =
+    officialPortalReceipt &&
+    (!officialPortalReceipt.gpId ||
+      officialPortalReceipt.gpId === activePanchayat.id)
+      ? officialPortalReceipt
+      : null;
+
   const [acMeta, setAcMeta] = useState<{
     districtCd: string;
     acNumber: number;
@@ -89,12 +106,12 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
     const clientMatch = matchGpToBoothClientSide(activePanchayat);
     return {
       districtCd:
-        officialPortalReceipt?.districtCd || clientMatch.districtCd || 'S1234',
+        validReceipt?.districtCd || clientMatch.districtCd || 'S1234',
       acNumber: Number(
-        officialPortalReceipt?.acNumber || clientMatch.acNumber || 149
+        validReceipt?.acNumber || clientMatch.acNumber || 149
       ),
       acNameHi:
-        officialPortalReceipt?.acNameHi || clientMatch.acNameHi || 'बैरसिया',
+        validReceipt?.acNameHi || clientMatch.acNameHi || 'बैरसिया',
       allDistrictAcs: (clientMatch.allDistrictAcs || []).map((a: any) => ({
         acNumber: Number(a.acNumber),
         acNameHi: String(a.acNameHi || a.acName || ''),
@@ -108,10 +125,10 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
   // Derive currently downloaded/active booth rolls from receipt or dataset.roll.booth_names
   const downloadedRolls: ActiveBoothRollItem[] = useMemo(() => {
     if (
-      Array.isArray(officialPortalReceipt?.selectedBoothReceipts) &&
-      officialPortalReceipt.selectedBoothReceipts.length > 0
+      Array.isArray(validReceipt?.selectedBoothReceipts) &&
+      validReceipt.selectedBoothReceipts.length > 0
     ) {
-      return officialPortalReceipt.selectedBoothReceipts.map((r: any) => {
+      return validReceipt.selectedBoothReceipts.map((r: any) => {
         const pNo = Number(r.partNumber || 1);
         const est = estimateBoothVotersCount(
           acMeta.acNumber,
@@ -143,8 +160,12 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
         );
         const mCount = votersInBooth.filter((p) => p.g === 'm').length;
         const fCount = votersInBooth.filter((p) => p.g === 'f').length;
+        const isSoorajCluster =
+          activePanchayat.id.includes('sooraj-pura') ||
+          activePanchayat.id.includes('umariya') ||
+          activePanchayat.id.includes('sindhouda');
         const spec =
-          acMeta.acNumber === 149
+          acMeta.acNumber === 149 && isSoorajCluster
             ? AC149_BERASIA_OFFICIAL_ROLL_PARTS[pNo]
             : undefined;
         return {
@@ -159,7 +180,7 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
     }
 
     return [];
-  }, [officialPortalReceipt, dataset, acMeta.acNumber]);
+  }, [validReceipt, dataset, acMeta.acNumber, activePanchayat.id]);
 
   const downloadedPartNumbersSet = useMemo(
     () => new Set(downloadedRolls.map((r) => Number(r.partNumber))),
@@ -187,60 +208,31 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
   >([]);
   const [previewScanRoll, setPreviewScanRoll] =
     useState<ExtractedEciPdfRollSummary | null>(null);
+  const [pdfOcrProgress, setPdfOcrProgress] = useState<string | null>(null);
 
-  // Load full AC booth list & fresh ECI CAPTCHA on mount
+  // Load full AC booth list (all 250-420+ booths per AC from bundled 72,036-booth catalog or cloud) & fresh ECI CAPTCHA on both Android APK and Web
   const loadAcAndCaptcha = async (targetAc?: number) => {
     setCaptchaLoading(true);
     setErrorMsg('');
     try {
-      if (!isRunningInStandaloneAndroidApk()) {
-        try {
-          if (targetAc) {
-            const acRes = await fetch(
-              `/api/eci/ac-booths?districtCd=${encodeURIComponent(
-                acMeta.districtCd
-              )}&acNumber=${targetAc}`
-            );
-            if (acRes.ok) {
-              const acJson = await acRes.json();
-              if (acJson?.ok && Array.isArray(acJson.candidateBooths)) {
-                setAcMeta((prev) => ({
-                  ...prev,
-                  acNumber: Number(acJson.acNumber),
-                  acNameHi: acJson.acNameHi || acJson.acName,
-                  candidateBooths: acJson.candidateBooths,
-                }));
-              }
-            }
-          } else {
-            const qs = new URLSearchParams({
-              gpId: activePanchayat.id,
-              name: activePanchayat.name,
-              district: activePanchayat.district,
-            }).toString();
-            const r = await fetch(`/api/eci/gp-portal-init?${qs}`);
-            if (r.ok) {
-              const j = await r.json();
-              if (j?.gpMatch) {
-                setAcMeta({
-                  districtCd: j.gpMatch.districtCd || 'S1234',
-                  acNumber: Number(j.gpMatch.acNumber || 149),
-                  acNameHi: j.gpMatch.acNameHi || 'बैरसिया',
-                  allDistrictAcs: j.gpMatch.allDistrictAcs || [],
-                  candidateBooths: j.gpMatch.candidateBooths || [],
-                });
-              }
-              if (j?.captcha?.dataUrl) {
-                setCaptcha(j.captcha);
-                setCaptchaLoading(false);
-                return;
-              }
-            }
-          }
-        } catch {
-          // Fall through to direct ECI client
-        }
-      }
+      const fullMatch = await fetchFullAcBoothsClientOrCloud({
+        gp: activePanchayat,
+        targetDistrictCd: targetAc ? acMeta.districtCd : undefined,
+        targetAcNumber: targetAc,
+      });
+      setAcMeta({
+        districtCd: fullMatch.districtCd || 'S1234',
+        acNumber: Number(fullMatch.acNumber || 149),
+        acNameHi: fullMatch.acNameHi || 'बैरसिया',
+        allDistrictAcs: (fullMatch.allDistrictAcs || []).map((a: any) => ({
+          acNumber: Number(a.acNumber),
+          acNameHi: String(a.acNameHi || a.acName || ''),
+          boothCount: Number(a.boothCount || a.totalParts || 260),
+          totalParts: Number(a.totalParts || a.boothCount || 260),
+        })),
+        candidateBooths: fullMatch.candidateBooths || [],
+      });
+
       const cap = await fetchEciCaptchaDirectOrNative();
       setCaptcha(cap);
     } catch {
@@ -252,6 +244,7 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
   };
 
   useEffect(() => {
+    setQueuedNewPartNumbers([]);
     loadAcAndCaptcha();
   }, [activePanchayat.id]);
 
@@ -334,7 +327,19 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
     }
   };
 
-  // Import local ECI PDF files, run DCTDecode JPEG Stream Extractor, and immediately add/merge them into active rolls
+  // Helper: ArrayBuffer -> Base64 without stack overflow
+  const arrayBufferToBase64 = (buffer: ArrayBuffer): string => {
+    const bytes = new Uint8Array(buffer);
+    const chunkSize = 0x8000;
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  };
+
+  // Import local ECI PDF files: run server-side Gemini Vision OCR (POST /api/eci/ingest-pdf) on Web to extract 100% REAL voters,
+  // with clean on-device DCTDecode JPEG scanner fallback when offline/APK.
   const handleImportLocalPdfs = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -347,54 +352,126 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
       mergedMap.set(Number(r.partNumber), r);
     }
 
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      try {
-        const buf = await f.arrayBuffer();
-        const summary = inspectEciPdfBuffer(new Uint8Array(buf), f.name);
-        summaries.push(summary);
-        const pNo =
-          summary.partNumber ||
-          downloadedRolls.length + summaries.length;
-        const foundCandidate = acMeta.candidateBooths.find(
-          (b: any) => Number(b.partNumber) === Number(pNo)
-        );
-        const est = estimateBoothVotersCount(
-          summary.acNumber || acMeta.acNumber,
-          pNo,
-          summary.estimatedVoterBoxesCapacity
-        );
-        mergedMap.set(pNo, {
-          partId: foundCandidate?.partId || Number(`${acMeta.acNumber}00${pNo}`),
-          partNumber: pNo,
-          partName:
-            foundCandidate?.partName ||
-            `बूथ #${pNo} (${f.name.slice(0, 22)})`,
-          votersCount: est.totalVoters,
-          maleVoters: est.maleVoters,
-          femaleVoters: est.femaleVoters,
-          extractedSummary: summary,
-        });
-      } catch {
-        // Ignore non-PDF
-      }
-    }
+    let realOcrExtractedCount = 0;
+    let realVotersAddedCount = 0;
+    const isApk = isRunningInStandaloneAndroidApk();
 
-    if (summaries.length > 0) {
-      setImportedPdfSummaries(summaries);
-      setPreviewScanRoll(summaries[0]);
-      const updatedList = Array.from(mergedMap.values()).sort(
-        (a, b) => a.partNumber - b.partNumber
-      );
-      await onApplyUpdatedBoothRolls({
-        acNumber: acMeta.acNumber,
-        acNameHi: acMeta.acNameHi,
-        districtCd: acMeta.districtCd,
-        updatedRolls: updatedList,
-      });
-      onToast(
-        `✓ ${summaries.length} ECI PDF ऑन-डिवाइस स्कैन कर जोड़ी गईं — अब कुल ${updatedList.length} बूथ रोल पूरे ऐप में लाइव हैं!`
-      );
+    setSubmitting(true);
+    setErrorMsg('');
+
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        try {
+          const buf = await f.arrayBuffer();
+          const summary = inspectEciPdfBuffer(new Uint8Array(buf), f.name);
+          summaries.push(summary);
+          const pNo =
+            summary.partNumber ||
+            downloadedRolls.length + summaries.length;
+          const foundCandidate = acMeta.candidateBooths.find(
+            (b: any) => Number(b.partNumber) === Number(pNo)
+          );
+
+          let ingestedRealPart: any = null;
+          if (!isApk) {
+            setPdfOcrProgress(
+              `फ़ाइल ${i + 1}/${files.length} (${f.name}): Gemini Vision OCR से असली ECI वोटर निकाले जा रहे हैं (1-2 मिनट)...`
+            );
+            try {
+              const b64 = arrayBufferToBase64(buf);
+              const ocrResp = await fetch('/api/eci/ingest-pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  fileName: f.name,
+                  pdfBase64: b64,
+                  partNumberOverride: summary.partNumber || undefined,
+                }),
+              });
+              const ocrJson = await ocrResp.json();
+              if (ocrResp.ok && ocrJson?.ok && ocrJson.part) {
+                ingestedRealPart = ocrJson.part;
+                registerRealExtractedBoothPart(ingestedRealPart);
+                realOcrExtractedCount += 1;
+                realVotersAddedCount += Number(
+                  ingestedRealPart.summary?.total || 0
+                );
+              } else if (ocrJson?.error) {
+                setErrorMsg(String(ocrJson.error));
+              }
+            } catch {
+              // Fall back cleanly to local JPEG inspection
+            }
+          }
+
+          if (ingestedRealPart) {
+            mergedMap.set(Number(ingestedRealPart.partNumber), {
+              partId:
+                foundCandidate?.partId ||
+                BERASIA_AC149_BOOTH_BY_PART.get(
+                  Number(ingestedRealPart.partNumber)
+                )?.partId ||
+                Number(`${acMeta.acNumber}00${ingestedRealPart.partNumber}`),
+              partNumber: Number(ingestedRealPart.partNumber),
+              partName: `${ingestedRealPart.partNameEn} (${ingestedRealPart.partNameHi})`,
+              votersCount: Number(ingestedRealPart.summary.total),
+              maleVoters: Number(ingestedRealPart.summary.male),
+              femaleVoters: Number(ingestedRealPart.summary.female),
+              extractedSummary: summary,
+            });
+          } else {
+            const est = estimateBoothVotersCount(
+              summary.acNumber || acMeta.acNumber,
+              pNo,
+              summary.estimatedVoterBoxesCapacity
+            );
+            mergedMap.set(pNo, {
+              partId:
+                foundCandidate?.partId || Number(`${acMeta.acNumber}00${pNo}`),
+              partNumber: pNo,
+              partName:
+                foundCandidate?.partName ||
+                `बूथ #${pNo} (${f.name.slice(0, 22)})`,
+              votersCount: est.totalVoters,
+              maleVoters: est.maleVoters,
+              femaleVoters: est.femaleVoters,
+              extractedSummary: summary,
+            });
+          }
+        } catch {
+          // Ignore non-PDF
+        }
+      }
+
+      if (summaries.length > 0) {
+        setImportedPdfSummaries(summaries);
+        setPreviewScanRoll(summaries[0]);
+        const updatedList = Array.from(mergedMap.values()).sort(
+          (a, b) => a.partNumber - b.partNumber
+        );
+        await onApplyUpdatedBoothRolls({
+          acNumber: acMeta.acNumber,
+          acNameHi: acMeta.acNameHi,
+          districtCd: acMeta.districtCd,
+          updatedRolls: updatedList,
+        });
+        if (realOcrExtractedCount > 0) {
+          onToast(
+            `✓ Gemini Vision OCR सफल: ${realOcrExtractedCount} PDF से ${realVotersAddedCount.toLocaleString(
+              'en-IN'
+            )} असली हिंदी वोटर निकाले गए और पूरे ऐप में लाइव जुड़ गए!`
+          );
+        } else {
+          onToast(
+            `✓ ${summaries.length} ECI PDF ऑन-डिवाइस स्कैन कर जोड़ी गईं — अब कुल ${updatedList.length} बूथ रोल सक्रिय हैं!`
+          );
+        }
+      }
+    } finally {
+      setPdfOcrProgress(null);
+      setSubmitting(false);
+      e.target.value = '';
     }
   };
 
@@ -491,12 +568,13 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
       if (filterTab === 'downloaded' && !isDownloaded) return false;
       if (filterTab === 'available' && isDownloaded) return false;
       if (!searchQuery.trim()) return true;
-      const q = searchQuery.trim().toLowerCase();
+      const q = searchQuery.trim();
       return (
-        String(pNo).includes(q) ||
-        String(b.partName || '')
-          .toLowerCase()
-          .includes(q)
+        String(pNo).includes(q.toLowerCase()) ||
+        matchesSearchQuery(
+          [pNo, b.partName, b.partNameHi],
+          q
+        )
       );
     });
   }, [
@@ -614,6 +692,10 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
 
           <div className="space-y-2">
             {downloadedRolls.map((roll, idx) => {
+              const realPart =
+                acMeta.acNumber === 149
+                  ? getRealExtractedPart(roll.partNumber)
+                  : undefined;
               const spec =
                 acMeta.acNumber === 149
                   ? AC149_BERASIA_OFFICIAL_ROLL_PARTS[roll.partNumber]
@@ -631,9 +713,17 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
                       <span className="text-sm font-extrabold text-slate-900 truncate">
                         {roll.partName}
                       </span>
-                      {spec && (
+                      {realPart ? (
+                        <span className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold">
+                          ✓ असली PDF वोटर लोड ({realPart.summary.total.toLocaleString('en-IN')})
+                        </span>
+                      ) : spec ? (
                         <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900 text-[10px] font-extrabold">
                           आधिकारिक 2024 ECI PDF सत्यापित
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold">
+                          असली वोटर हेतु PDF अपलोड करें
                         </span>
                       )}
                     </div>
@@ -644,7 +734,31 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
                       </span>{' '}
                       (पुरुष: {roll.maleVoters.toLocaleString('en-IN')} · महिला:{' '}
                       {roll.femaleVoters.toLocaleString('en-IN')})
-                      {spec?.sections && (
+                      {realPart?.sections?.length ? (
+                        <span className="text-slate-500">
+                          {' '}
+                          · अनुभाग:{' '}
+                          {Array.from(
+                            new Set(
+                              realPart.sections
+                                .map((s) =>
+                                  s
+                                    .replace(
+                                      /विधान\s*सभा\s*क्षेत्र\s*की\s*संख्या\s*व\s*नाम\s*[:：-]?\s*\d*\s*[-–]?\s*बैरसिया/gu,
+                                      ''
+                                    )
+                                    .replace(
+                                      /अनुभाग\s*की\s*संख्या\s*व\s*नाम\s*[:：-]?/gu,
+                                      ''
+                                    )
+                                    .replace(/^\d+\s*[-–:.]\s*/, '')
+                                    .trim()
+                                )
+                                .filter((s) => s && s !== 'बैरसिया')
+                            )
+                          ).join(', ') || realPart.partNameHi}
+                        </span>
+                      ) : spec?.sections ? (
                         <span className="text-slate-500">
                           {' '}
                           · अनुभाग:{' '}
@@ -652,7 +766,7 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
                             .map((s) => `${s.no}-${s.nameHi}`)
                             .join(', ')}
                         </span>
-                      )}
+                      ) : null}
                     </div>
                   </div>
 
@@ -715,7 +829,8 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
                 >
                   {acMeta.allDistrictAcs.map((ac) => (
                     <option key={ac.acNumber} value={ac.acNumber}>
-                      #{ac.acNumber} - {ac.acNameHi}
+                      #{ac.acNumber} - {ac.acNameHi} (
+                      {ac.boothCount || ac.totalParts || acMeta.candidateBooths.length} बूथ)
                     </option>
                   ))}
                 </select>
@@ -787,16 +902,40 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
             </div>
           </div>
 
+          {/* Berasia AC #149 Exact 312-Booth Summary Bar */}
+          {acMeta.acNumber === 149 && (
+            <div className="rounded-2xl bg-slate-50 border border-slate-200 px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-[11px] font-bold text-slate-700">
+              <span>
+                बैरसिया वि.स. #149 कुल:{' '}
+                <strong className="text-slate-900">
+                  {BERASIA_AC149_SUMMARY.totalParts} बूथ ·{' '}
+                  {BERASIA_AC149_SUMMARY.totalElectors.toLocaleString('en-IN')}{' '}
+                  मतदाता
+                </strong>{' '}
+                (आधिकारिक 312-बूथ सूची)
+              </span>
+              <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 font-extrabold">
+                ✓ {getAllRealExtractedPartNumbers().length} बूथ असली PDF वोटर लोड
+              </span>
+            </div>
+          )}
+
           {/* Scrollable Booth Directory Table */}
           <div className="max-h-64 overflow-y-auto rounded-2xl border border-slate-200 divide-y divide-slate-100 bg-white">
-            {filteredDirectoryBooths.slice(0, 120).map((b: any) => {
+            {filteredDirectoryBooths.slice(0, 450).map((b: any) => {
               const pNo = Number(b.partNumber);
               const isAlreadyDownloaded = downloadedPartNumbersSet.has(pNo);
               const isQueued = queuedNewPartNumbers.includes(pNo);
+              const berasiaMeta =
+                acMeta.acNumber === 149
+                  ? BERASIA_AC149_BOOTH_BY_PART.get(pNo)
+                  : undefined;
+              const hasRealRoll =
+                acMeta.acNumber === 149 && Boolean(getRealExtractedPart(pNo));
               const est = estimateBoothVotersCount(
                 acMeta.acNumber,
                 pNo,
-                b.votersCount
+                berasiaMeta?.electorCount ?? b.votersCount
               );
 
               return (
@@ -825,13 +964,29 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
                       </span>
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="font-extrabold text-slate-900 truncate">
-                        भाग #{pNo}: {b.partName}
+                      <div className="font-extrabold text-slate-900 truncate flex items-center gap-1.5 flex-wrap">
+                        <span>
+                          भाग #{pNo}: {b.partName}
+                        </span>
+                        {acMeta.acNumber === 149 &&
+                          (hasRealRoll ? (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">
+                              ✓ असली PDF वोटर लोड
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">
+                              312-बूथ सूची · PDF अपलोड करें
+                            </span>
+                          ))}
                       </div>
                       <div className="text-[11px] text-slate-500 font-semibold">
-                        ~{est.totalVoters.toLocaleString('en-IN')} वोटर (
-                        {est.maleVoters} पु. / {est.femaleVoters} म.) · ECI ID #
-                        {b.partId}
+                        {berasiaMeta
+                          ? `${est.totalVoters.toLocaleString('en-IN')} मतदाता (आधिकारिक गिनती)`
+                          : `~${est.totalVoters.toLocaleString('en-IN')} वोटर`}{' '}
+                        {hasRealRoll
+                          ? `· ${est.maleVoters} पु. / ${est.femaleVoters} म.`
+                          : ''}{' '}
+                        · ECI ID #{b.partId}
                       </div>
                     </div>
                   </div>
@@ -861,30 +1016,48 @@ export const BoothRollManagerScreen: React.FC<BoothRollManagerScreenProps> = ({
             })}
           </div>
 
-          {/* Direct Local PDF File Importer (Zero-Dependency DCTDecode 1239x1754 JPEG Scanner) */}
+          {/* Direct ECI PDF Upload -> Server Gemini Vision OCR Extractor */}
           <div className="bg-indigo-50/70 rounded-2xl p-3 border border-indigo-200 space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
                 <div className="text-xs font-extrabold text-indigo-950">
-                  📄 क्या आपके फ़ोन में पहले से ECI PDF डाउनलोड है? (सीधे इम्पोर्ट करें)
+                  📄 बैरसिया (AC #149) ECI PDF अपलोड करें → Gemini Vision OCR से असली वोटर निकालें
                 </div>
                 <div className="text-[11px] text-indigo-800 font-medium">
-                  एक साथ 1, 5 या 10+ ECI `.pdf` फ़ाइलें चुनें — ऑन-डिवाइस स्कैनर तुरंत
-                  उनके पेज और वोटर आपकी पंचायत में जोड़ देगा।
+                  किसी भी बूथ की आधिकारिक ECI `.pdf` फ़ाइल चुनें — सर्वर Gemini Vision OCR से
+                  100% असली हिंदी नाम, EPIC नंबर, मकान संख्या और वंशावली तुरंत ऐप में जोड़ देगा।
                 </div>
               </div>
-              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer shrink-0">
+              <label
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-white text-xs font-extrabold shrink-0 ${
+                  submitting
+                    ? 'bg-indigo-400 cursor-wait'
+                    : 'bg-indigo-600 hover:bg-indigo-700 cursor-pointer'
+                }`}
+              >
                 <Download className="w-3.5 h-3.5" />
-                <span>PDF फ़ाइलें चुनें व जोड़ें</span>
+                <span>
+                  {pdfOcrProgress
+                    ? 'OCR चल रहा है...'
+                    : 'ECI PDF अपलोड व OCR करें'}
+                </span>
                 <input
                   type="file"
                   accept=".pdf"
                   multiple
+                  disabled={submitting}
                   onChange={handleImportLocalPdfs}
                   className="hidden"
                 />
               </label>
             </div>
+
+            {pdfOcrProgress && (
+              <div className="rounded-xl bg-white border border-indigo-300 px-3 py-2 text-xs font-extrabold text-indigo-900 flex items-center gap-2">
+                <RefreshCw className="w-4 h-4 animate-spin text-indigo-600 shrink-0" />
+                <span>{pdfOcrProgress}</span>
+              </div>
+            )}
 
             {previewScanRoll && (
               <div className="bg-white rounded-xl p-2.5 border border-indigo-200 space-y-2">

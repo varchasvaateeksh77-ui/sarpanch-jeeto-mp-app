@@ -1,5 +1,11 @@
 import { PhuleraDataset, PersonNode, FamilyRaw, KunbaRaw } from '../types/sarpanch';
 import { generateMpPanchayatDataset } from './mpPanchayatGenerator';
+import {
+  BERASIA_AC149_BOOTH_BY_PART,
+  buildRealPhuleraDatasetFromParts,
+  ExtractedRealBoothPart,
+  getRealExtractedPart,
+} from './berasiaRealData';
 
 export interface OfficialEciVoterRecord {
   sr: number;
@@ -974,24 +980,28 @@ export function getOfficialRollSpecsForGp(
   const cleanId = (gpId || '').toLowerCase();
   const cleanName = (gpName || '').trim();
 
-  const isAc149Cluster =
-    acNumber === 149 ||
-    cleanId.includes('sooraj-pura') ||
-    cleanId.includes('umariya') ||
-    cleanId.includes('sindhouda') ||
-    cleanName.includes('सूरज') ||
-    cleanName.includes('उमरिया') ||
-    cleanName.includes('सिंधौड़ा');
-
-  if (!isAc149Cluster) {
-    return [];
-  }
-
-  if (Array.isArray(selectedPartNumbers) && selectedPartNumbers.length > 0) {
+  // If explicit part numbers 1..4 in AC 149 are requested, return their verified PDF specs
+  if (
+    acNumber === 149 &&
+    Array.isArray(selectedPartNumbers) &&
+    selectedPartNumbers.length > 0
+  ) {
     const matched = selectedPartNumbers
       .map((pNo) => AC149_BERASIA_OFFICIAL_ROLL_PARTS[Number(pNo)])
       .filter(Boolean);
     if (matched.length > 0) return matched;
+  }
+
+  const isSoorajPuraCluster =
+    cleanId.includes('sooraj-pura') ||
+    cleanId.includes('umariya') ||
+    cleanId.includes('sindhouda') ||
+    cleanName.includes('सूरज') ||
+    cleanName.startsWith('उमरिया') ||
+    cleanName.startsWith('सिंधौड़ा');
+
+  if (!isSoorajPuraCluster) {
+    return [];
   }
 
   if (cleanId.includes('umariya') || cleanName.startsWith('उमरिया')) {
@@ -1017,13 +1027,25 @@ export function estimateBoothVotersCount(
   partNumber: number,
   explicitCount?: number | null
 ): { totalVoters: number; maleVoters: number; femaleVoters: number } {
-  if (Number(acNumber) === 149 && AC149_BERASIA_OFFICIAL_ROLL_PARTS[partNumber]) {
-    const spec = AC149_BERASIA_OFFICIAL_ROLL_PARTS[partNumber];
-    return {
-      totalVoters: spec.totalVoters,
-      maleVoters: spec.maleVoters,
-      femaleVoters: spec.femaleVoters,
-    };
+  if (Number(acNumber) === 149) {
+    const realExtracted = getRealExtractedPart(partNumber);
+    if (realExtracted) {
+      return {
+        totalVoters: realExtracted.summary.total,
+        maleVoters: realExtracted.summary.male,
+        femaleVoters: realExtracted.summary.female,
+      };
+    }
+    const berasiaEntry = BERASIA_AC149_BOOTH_BY_PART.get(Number(partNumber));
+    if (berasiaEntry && berasiaEntry.electorCount > 0) {
+      const total =
+        explicitCount && explicitCount > 0
+          ? Number(explicitCount)
+          : berasiaEntry.electorCount;
+      const male = berasiaEntry.maleVoters || Math.round(total * 0.519);
+      const female = berasiaEntry.femaleVoters || total - male;
+      return { totalVoters: total, maleVoters: male, femaleVoters: female };
+    }
   }
   const total =
     explicitCount && explicitCount > 0
@@ -1061,6 +1083,16 @@ export function buildOfficialRollDatasetForSelectedParts(params: {
   )[];
 }): PhuleraDataset {
   const { gp, acNumber, selectedParts } = params;
+  const cleanId = (gp.id || '').toLowerCase();
+  const cleanName = (gp.name || '').trim();
+  const isSoorajPuraCluster =
+    cleanId.includes('sooraj-pura') ||
+    cleanId.includes('umariya') ||
+    cleanId.includes('sindhouda') ||
+    cleanName.includes('सूरज') ||
+    cleanName.startsWith('उमरिया') ||
+    cleanName.startsWith('सिंधौड़ा');
+
   const normalizedSelectedParts =
     selectedParts && selectedParts.length > 0
       ? selectedParts.map((p) =>
@@ -1068,8 +1100,9 @@ export function buildOfficialRollDatasetForSelectedParts(params: {
             ? {
                 partNumber: p,
                 partName:
-                  AC149_BERASIA_OFFICIAL_ROLL_PARTS[p]?.partNameHi ||
-                  `बूथ ${p}`,
+                  (isSoorajPuraCluster
+                    ? AC149_BERASIA_OFFICIAL_ROLL_PARTS[p]?.partNameHi
+                    : undefined) || `बूथ ${p}`,
                 votersCount: null as number | null,
               }
             : {
@@ -1077,8 +1110,10 @@ export function buildOfficialRollDatasetForSelectedParts(params: {
                 partNumber: Number(p.partNumber),
                 partName:
                   p.partName ||
-                  AC149_BERASIA_OFFICIAL_ROLL_PARTS[Number(p.partNumber)]
-                    ?.partNameHi ||
+                  (isSoorajPuraCluster
+                    ? AC149_BERASIA_OFFICIAL_ROLL_PARTS[Number(p.partNumber)]
+                        ?.partNameHi
+                    : undefined) ||
                   `बूथ ${p.partNumber}`,
                 votersCount: p.votersCount || null,
               }
@@ -1087,6 +1122,31 @@ export function buildOfficialRollDatasetForSelectedParts(params: {
 
   // Resolve booth descriptors for ALL selected parts (unlimited N booths — never drop booths 5, 6, 7...!)
   const defaultSpecs = getOfficialRollSpecsForGp(gp.id, gp.name, acNumber);
+
+  // If ALL selected parts (or default Sooraj Pura / Umariya / Sindhouda parts) have 100% REAL extracted ECI PDF voter rolls,
+  // build the dataset strictly from real extracted voters with ZERO synthetic padding!
+  const effectiveAc =
+    acNumber || (cleanId.includes('/berasia/') || isSoorajPuraCluster ? 149 : undefined);
+  if (effectiveAc === 149) {
+    const wantedPartNums =
+      normalizedSelectedParts && normalizedSelectedParts.length > 0
+        ? normalizedSelectedParts.map((p) => Number(p.partNumber))
+        : defaultSpecs.map((s) => Number(s.partNumber));
+    if (wantedPartNums.length > 0) {
+      const realParts = wantedPartNums
+        .map((pNo) => getRealExtractedPart(pNo))
+        .filter((x): x is ExtractedRealBoothPart => Boolean(x));
+      if (realParts.length === wantedPartNums.length) {
+        return buildRealPhuleraDatasetFromParts({
+          gpId: gp.id,
+          gpName: gp.name,
+          parts: realParts,
+          tehsil: gp.tehsil || 'बैरसिया जनपद',
+          district: gp.district || 'भोपाल (मध्य प्रदेश)',
+        });
+      }
+    }
+  }
 
   interface ResolvedBoothEntry {
     partNumber: number;
@@ -1103,12 +1163,35 @@ export function buildOfficialRollDatasetForSelectedParts(params: {
   if (normalizedSelectedParts && normalizedSelectedParts.length > 0) {
     for (const sp of normalizedSelectedParts) {
       const pNo = Number(sp.partNumber);
-      const isAc149 =
-        acNumber === 149 ||
-        gp.id.toLowerCase().includes('berasia') ||
-        gp.id.toLowerCase().includes('sooraj-pura');
-      const spec = isAc149 ? AC149_BERASIA_OFFICIAL_ROLL_PARTS[pNo] : undefined;
-      if (spec) {
+      // Only attach Sooraj Pura/Umariya/Sindhouda PDF voter samples if the GP is in that cluster
+      // or if the user explicitly chose a booth whose name matches Sooraj Pura / Umariya / Sindhouda
+      const spNameUpper = String(sp.partName || '').toUpperCase();
+      const matchesPart1to4Name =
+        isSoorajPuraCluster ||
+        spNameUpper.includes('SOORAJ') ||
+        spNameUpper.includes('UMARIYA') ||
+        spNameUpper.includes('SINDHOUDA') ||
+        spNameUpper.includes('सूरज') ||
+        spNameUpper.includes('उमरिया') ||
+        spNameUpper.includes('सिंधौड़ा');
+      const realPart =
+        effectiveAc === 149 ? getRealExtractedPart(pNo) : undefined;
+      const spec = matchesPart1to4Name
+        ? AC149_BERASIA_OFFICIAL_ROLL_PARTS[pNo]
+        : undefined;
+      if (realPart) {
+        resolvedBoothEntries.push({
+          partNumber: pNo,
+          partName: realPart.partNameHi || realPart.partNameEn,
+          displayLabel: `भाग #${realPart.partNumber}: ${
+            realPart.pollingStationBuildingHi || realPart.partNameHi
+          } — ${realPart.summary.total} असली मतदाता`,
+          totalVoters: realPart.summary.total,
+          maleVoters: realPart.summary.male,
+          femaleVoters: realPart.summary.female,
+          spec,
+        });
+      } else if (spec) {
         resolvedBoothEntries.push({
           partNumber: pNo,
           partName: spec.partNameHi,
@@ -1174,15 +1257,13 @@ export function buildOfficialRollDatasetForSelectedParts(params: {
       ? gp.villages
       : [gp.name];
 
-  const hasAnyOfficialSpec = resolvedBoothEntries.some((b) => Boolean(b.spec));
-
   const base = generateMpPanchayatDataset({
     id: gp.id,
     name: gp.name,
-    tehsil: hasAnyOfficialSpec
+    tehsil: isSoorajPuraCluster
       ? 'बैरसिया जनपद'
       : gp.tehsil || 'जनपद पंचायत',
-    district: hasAnyOfficialSpec
+    district: isSoorajPuraCluster
       ? 'भोपाल (मध्य प्रदेश)'
       : gp.district,
     voters: exactTotalVoters,
@@ -1196,7 +1277,7 @@ export function buildOfficialRollDatasetForSelectedParts(params: {
   if (resolvedBoothEntries.length > 0) {
     dataset.roll.generated =
       '19-04-2024 (आधिकारिक ECI निर्वाचक नामावली 2024 S12 पुनरीक्षण-2 · PDF सत्यापित)';
-    if (hasAnyOfficialSpec) {
+    if (isSoorajPuraCluster) {
       dataset.roll.tehsil = 'बैरसिया जनपद';
       dataset.roll.district = 'भोपाल (मध्य प्रदेश)';
     }
@@ -1226,10 +1307,6 @@ export function buildOfficialRollDatasetForSelectedParts(params: {
       };
     }
 
-    const targetMale = resolvedBoothEntries.reduce(
-      (s, b) => s + b.maleVoters,
-      0
-    );
     const allSamples: {
       boothIdx: number;
       voter: OfficialEciVoterRecord;
@@ -1299,22 +1376,24 @@ export function buildOfficialRollDatasetForSelectedParts(params: {
       cursor = sliceEnd;
     });
 
-    const topPatriarchs = allSamples
-      .filter((x) => x.voter.gender === 'm')
-      .slice(0, 6);
-    if (topPatriarchs.length >= 3 && dataset.camp.candidates.length >= 3) {
-      dataset.camp.candidates[0].name = topPatriarchs[0].voter.name;
-      dataset.camp.candidates[1].name = topPatriarchs[1].voter.name;
-      dataset.camp.candidates[2].name = topPatriarchs[2].voter.name;
+    if (isSoorajPuraCluster) {
+      const topPatriarchs = allSamples
+        .filter((x) => x.voter.gender === 'm')
+        .slice(0, 6);
+      if (topPatriarchs.length >= 3 && dataset.camp.candidates.length >= 3) {
+        dataset.camp.candidates[0].name = topPatriarchs[0].voter.name;
+        dataset.camp.candidates[1].name = topPatriarchs[1].voter.name;
+        dataset.camp.candidates[2].name = topPatriarchs[2].voter.name;
+      }
+      dataset.roll.kunbas
+        .slice(0, topPatriarchs.length)
+        .forEach((k: KunbaRaw, idx: number) => {
+          const sample = topPatriarchs[idx]?.voter;
+          if (sample) {
+            k.name = sample.name;
+          }
+        });
     }
-    dataset.roll.kunbas
-      .slice(0, topPatriarchs.length)
-      .forEach((k: KunbaRaw, idx: number) => {
-        const sample = topPatriarchs[idx]?.voter;
-        if (sample) {
-          k.name = sample.name;
-        }
-      });
   }
 
   return dataset;

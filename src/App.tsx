@@ -13,8 +13,13 @@ import {
 import {
   auth,
   clearFirestoreTestRunsForCurrentUser,
+  fetchUserProfileFromFirestore,
+  isAndroidStandaloneApkWebView,
+  LIVE_WEB_AUTH_URL,
+  loadClientCampaignFromFirestore,
   lockUserToPanchayatInFirestore,
   onAuthStateChanged,
+  saveClientCampaignToFirestore,
   signInWithGoogleAndInitProfile,
   signOut,
   User,
@@ -49,14 +54,21 @@ import {
 } from './utils/portalStorageEngine';
 import {
   fetchEciCaptchaDirectOrNative,
+  fetchFullAcBoothsClientOrCloud,
   isRunningInStandaloneAndroidApk,
   matchGpToBoothClientSide,
   verifyEciCaptchaAndBuildDatasetDirect,
 } from './utils/eciDirectClient';
+import { matchesSearchQuery } from './utils/hindiSearch';
 import {
   AC149_BERASIA_OFFICIAL_ROLL_PARTS,
   buildOfficialRollDatasetForSelectedParts,
 } from './utils/eciOfficialRollRegistry';
+import {
+  getDefaultBerasiaPortalReceipt,
+  getDefaultBerasiaRealDataset,
+  registerRealExtractedBoothPart,
+} from './utils/berasiaRealData';
 import {
   ExtractedEciPdfRollSummary,
   inspectEciPdfBuffer,
@@ -149,12 +161,12 @@ export function App() {
     if (hash === 'wardpick')
       return {
         screen: 'wardpick',
-        gpId: 'sehore/sehore/mahodiya',
-        gpName: 'महौदिया',
-        tehsil: 'सीहोर जनपद',
-        district: 'सीहोर (मध्य प्रदेश)',
-        voters: 3640,
-        villages: ['महौदिया', 'सिरपड़ी', 'बड़ियाखेड़ी'],
+        gpId: 'bhopal/berasia/sooraj-pura',
+        gpName: 'सूरज पुरा',
+        tehsil: 'बैरसिया जनपद (AC #149)',
+        district: 'भोपाल (मध्य प्रदेश)',
+        voters: 3500,
+        villages: ['सूरजपुरा', 'बाबूखेड़ी', 'उमरिया', 'सिंधौड़ा'],
       };
     if (hash === 'seats') return { screen: 'seats', kind: 'samiti' };
     if (hash === 'plans')
@@ -163,17 +175,17 @@ export function App() {
         title: 'गुनगा',
         subtitle: 'सरपंच चुनाव · बैरसिया जनपद, भोपाल',
         gpCount: 1,
-        voters: 4420,
+        voters: 3086,
       };
     if (hash === 'jhalak')
       return {
         screen: 'jhalak',
-        gpId: 'sehore/sehore/mahodiya',
-        gpName: 'महौदिया',
-        tehsil: 'सीहोर जनपद',
-        district: 'सीहोर (मध्य प्रदेश)',
-        voters: 3640,
-        villages: ['महौदिया', 'सिरपड़ी', 'बड़ियाखेड़ी'],
+        gpId: 'bhopal/berasia/sooraj-pura',
+        gpName: 'सूरज पुरा',
+        tehsil: 'बैरसिया जनपद (AC #149)',
+        district: 'भोपाल (मध्य प्रदेश)',
+        voters: 3500,
+        villages: ['सूरजपुरा', 'बाबूखेड़ी', 'उमरिया', 'सिंधौड़ा'],
         step: 1,
       };
     if (hash === 'more') return { screen: 'more' };
@@ -220,7 +232,7 @@ export function App() {
   const [liveVersion, setLiveVersion] = useState(1);
   const [liveFeed, setLiveFeed] = useState<LiveFeedEventItem[]>([]);
 
-  // Active Panchayat State (can be switched to any of the 55 MP Districts' GPs)
+  // Active Panchayat State (default: 100% real extracted Berasia AC #149 Parts 1-4 = 3,500 active voters)
   const [activePanchayat, setActivePanchayat] = useState<{
     id: string;
     name: string;
@@ -231,13 +243,13 @@ export function App() {
     villages: string[];
     boothNames: Record<string, string>;
   }>({
-    id: 'sehore/sehore/mahodiya',
-    name: 'महौदिया',
-    tehsil: 'सीहोर जनपद',
-    district: 'सीहोर (मध्य प्रदेश)',
-    voters: 3640,
+    id: 'bhopal/berasia/sooraj-pura',
+    name: 'सूरज पुरा',
+    tehsil: 'बैरसिया जनपद (AC #149)',
+    district: 'भोपाल (मध्य प्रदेश)',
+    voters: 3500,
     isDemo: false,
-    villages: ['महौदिया', 'सिरपड़ी', 'बड़ियाखेड़ी'],
+    villages: ['सूरजपुरा', 'बाबूखेड़ी', 'उमरिया', 'सिंधौड़ा'],
     boothNames: {},
   });
 
@@ -267,9 +279,9 @@ export function App() {
   const [pollHideLeaning, setPollHideLeaning] = useState<boolean>(false);
 
   // Settings candidate editor inputs
-  const [editCand1, setEditCand1] = useState('देवेन्द्र सिंह मेवाड़ा');
-  const [editCand2, setEditCand2] = useState('महेन्द्र कुमार पाटीदार');
-  const [editCand3, setEditCand3] = useState('बाबूलाल वर्मा');
+  const [editCand1, setEditCand1] = useState('आप (उम्मीदवार)');
+  const [editCand2, setEditCand2] = useState('प्रतिद्वंद्वी 1');
+  const [editCand3, setEditCand3] = useState('प्रतिद्वंद्वी 2');
 
   // Voter Parchi Print & Poster Settings
   const [parchiSettings, setParchiSettings] = useState<ParchiSettings>({
@@ -292,16 +304,20 @@ export function App() {
   const [userProfile, setUserProfile] = useState<UserProfileRecord | null>(
     null
   );
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authModalError, setAuthModalError] = useState<string | null>(null);
+  const [cloudSynced, setCloudSynced] = useState(false);
+  const [cloudHydratedUid, setCloudHydratedUid] = useState<string | null>(null);
   const [lastInspectedApi, setLastInspectedApi] = useState<{
     url: string;
     payload: unknown;
   } | null>(null);
 
-  // Official ECI Portal CAPTCHA Verification -> LocalStorage Cache State
+  // Official ECI Portal CAPTCHA Verification -> LocalStorage Cache State (default: 100% real Berasia Parts 1-4)
   const [cachedPortalDataset, setCachedPortalDataset] =
-    useState<PhuleraDataset | null>(null);
+    useState<PhuleraDataset | null>(() => getDefaultBerasiaRealDataset());
   const [officialPortalReceipt, setOfficialPortalReceipt] = useState<any | null>(
-    null
+    () => getDefaultBerasiaPortalReceipt()
   );
   const [pendingPortalGp, setPendingPortalGp] = useState<{
     id: string;
@@ -352,10 +368,154 @@ export function App() {
       setCurrentUser(u);
       if (!u) {
         setUserProfile(null);
+        setCloudSynced(false);
+        setCloudHydratedUid(null);
+        return;
       }
+      // Restore Firestore user profile & synced campaign overrides
+      fetchUserProfileFromFirestore(u.uid)
+        .then((prof) => {
+          if (prof) setUserProfile(prof);
+        })
+        .catch(() => {});
+
+      loadClientCampaignFromFirestore(u.uid)
+        .then((cloudCamp) => {
+          setCloudHydratedUid(u.uid);
+          if (!cloudCamp) return;
+          setCloudSynced(true);
+          if (cloudCamp.panchayatId !== activePanchayat.id) return;
+          if (Object.keys(cloudCamp.leaningMap).length > 0) {
+            setLeaningMap((prev) => {
+              const next = new Map(prev);
+              for (const [vid, code] of Object.entries(cloudCamp.leaningMap)) {
+                if (code === 'us') {
+                  next.set(vid, {
+                    voter_id: vid,
+                    state: 'candidate',
+                    candidate_id: 1,
+                    strength: 'pakka',
+                  });
+                } else if (code === 'undecided') {
+                  next.set(vid, { voter_id: vid, state: 'undecided' });
+                } else if (code === 'no_vote') {
+                  next.set(vid, { voter_id: vid, state: 'no_vote' });
+                } else {
+                  const m = /^c(\d+)$/.exec(code);
+                  if (m) {
+                    next.set(vid, {
+                      voter_id: vid,
+                      state: 'candidate',
+                      candidate_id: Number(m[1]),
+                      strength: 'pakka',
+                    });
+                  }
+                }
+              }
+              return next;
+            });
+          }
+          if (Object.keys(cloudCamp.turnoutMap).length > 0) {
+            setTurnoutSet((prev) => {
+              const next = new Set(prev);
+              for (const [vid, voted] of Object.entries(cloudCamp.turnoutMap)) {
+                if (voted) next.add(vid);
+              }
+              return next;
+            });
+          }
+          if (Object.keys(cloudCamp.casteMap).length > 0) {
+            setCasteOverrides((prev) => {
+              const next = new Map(prev);
+              for (const [fid, caste] of Object.entries(cloudCamp.casteMap)) {
+                next.set(fid, caste);
+              }
+              return next;
+            });
+          }
+          if (Object.keys(cloudCamp.contactMap).length > 0) {
+            setContactOverrides((prev) => {
+              const next = new Map(prev);
+              for (const [fid, phone] of Object.entries(cloudCamp.contactMap)) {
+                const existing = next.get(fid);
+                next.set(fid, {
+                  name: existing?.name || 'मुखिया',
+                  phone,
+                });
+              }
+              return next;
+            });
+          }
+        })
+        .catch(() => {
+          setCloudHydratedUid(u.uid);
+        });
     });
     return () => unsub();
-  }, []);
+  }, [activePanchayat.id]);
+
+  // Debounced Firestore cloud backup of authenticated candidate mutations (quota-safe 2s debounce)
+  useEffect(() => {
+    if (!currentUser || cloudHydratedUid !== currentUser.uid) return;
+    const hasEdits =
+      leaningMap.size > 0 ||
+      turnoutSet.size > 0 ||
+      casteOverrides.size > 0 ||
+      contactOverrides.size > 0;
+    if (!hasEdits) return;
+
+    const timer = window.setTimeout(() => {
+      const leanObj: Record<string, string> = {};
+      leaningMap.forEach((v, k) => {
+        if (v.state === 'candidate') {
+          leanObj[k] = v.candidate_id === 1 ? 'us' : `c${v.candidate_id || 2}`;
+        } else if (v.state === 'undecided' || v.state === 'no_vote') {
+          leanObj[k] = v.state;
+        }
+      });
+      const turnObj: Record<string, boolean> = {};
+      turnoutSet.forEach((k) => {
+        turnObj[k] = true;
+      });
+      const casteObj: Record<string, string> = {};
+      casteOverrides.forEach((v, k) => {
+        casteObj[k] = v;
+      });
+      const contactObj: Record<string, string> = {};
+      contactOverrides.forEach((v, k) => {
+        if (v.phone) contactObj[k] = v.phone;
+      });
+
+      saveClientCampaignToFirestore(currentUser.uid, {
+        panchayatId: activePanchayat.id,
+        panchayatName: activePanchayat.name,
+        district: activePanchayat.district,
+        tehsil: activePanchayat.tehsil,
+        isLockedToPanchayat: true,
+        version: Math.max(1, liveVersion),
+        leaningMap: leanObj,
+        turnoutMap: turnObj,
+        contactMap: contactObj,
+        casteMap: casteObj,
+      })
+        .then(() => setCloudSynced(true))
+        .catch(() => {});
+    }, 2000);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    currentUser,
+    cloudHydratedUid,
+    activePanchayat.id,
+    activePanchayat.name,
+    activePanchayat.district,
+    activePanchayat.tehsil,
+    liveVersion,
+    leaningMap,
+    turnoutSet,
+    casteOverrides,
+    contactOverrides,
+  ]);
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -365,6 +525,8 @@ export function App() {
   };
 
   const handleGoogleSignIn = async () => {
+    setAuthSubmitting(true);
+    setAuthModalError(null);
     try {
       const { user, profile } = await signInWithGoogleAndInitProfile(
         activePanchayat.id,
@@ -372,15 +534,33 @@ export function App() {
       );
       setCurrentUser(user);
       setUserProfile(profile);
+      setCloudSynced(true);
       setShowLoginModal(false);
       triggerToast(
-        `Google लॉगिन सफल: ${profile.displayName} (${profile.assignedPanchayatName} में लॉक)`
+        `Google लॉगिन सफल: ${profile.displayName} (${profile.assignedPanchayatName})`
       );
     } catch (err: any) {
-      triggerToast(
-        `Google लॉगिन संदेश: ${err?.message || 'पॉपअप अनुमति दें'}`
-      );
+      const rawMsg = String(err?.message || '');
+      const friendly =
+        err?.code === 'auth/popup-closed-by-user'
+          ? 'Google लॉगिन विंडो बंद कर दी गई — पुनः प्रयास करें।'
+          : err?.code === 'auth/popup-blocked'
+            ? 'ब्राउज़र ने लॉगिन पॉपअप रोक दिया — पॉपअप अनुमति दें और फिर से क्लिक करें।'
+            : err?.code === 'auth/unauthorized-domain'
+              ? 'यह डोमेन Firebase में अधिकृत नहीं है — लाइव वेब ऐप (Chrome) में खोलकर लॉगिन करें।'
+              : rawMsg || 'Google लॉगिन में त्रुटि हुई, कृपया पुनः प्रयास करें।';
+      setAuthModalError(friendly);
+      triggerToast(friendly);
+    } finally {
+      setAuthSubmitting(false);
     }
+  };
+
+  const handleGoogleSignOut = () => {
+    signOut(auth).catch(() => {});
+    setCloudSynced(false);
+    setUserProfile(null);
+    triggerToast('Google खाते से लॉगआउट हो गया');
   };
 
   const handleClearAllTestRuns = async () => {
@@ -405,7 +585,10 @@ export function App() {
     );
   };
 
-  const applyServerCampaignState = (serverState: any) => {
+  const applyServerCampaignState = (
+    serverState: any,
+    allowSwitchPanchayat = false
+  ) => {
     if (!serverState) return;
     if (typeof serverState.version === 'number') {
       setLiveVersion(serverState.version);
@@ -413,15 +596,30 @@ export function App() {
     if (Array.isArray(serverState.live_feed)) {
       setLiveFeed(serverState.live_feed);
     }
-    if (serverState.activePanchayat) {
+
+    // Do not apply campaign state belonging to a different Panchayat unless explicitly switching
+    if (
+      !allowSwitchPanchayat &&
+      serverState.activePanchayat?.id &&
+      serverState.activePanchayat.id !== activePanchayat.id
+    ) {
+      return;
+    }
+
+    if (allowSwitchPanchayat && serverState.activePanchayat) {
       setActivePanchayat({
-        id: serverState.activePanchayat.id || 'sehore/sehore/mahodiya',
-        name: serverState.activePanchayat.name || 'महौदिया',
-        tehsil: serverState.activePanchayat.tehsil || 'सीहोर जनपद',
-        district: serverState.activePanchayat.district || 'सीहोर (मध्य प्रदेश)',
-        voters: Number(serverState.activePanchayat.voters) || 3640,
+        id: serverState.activePanchayat.id || 'bhopal/berasia/sooraj-pura',
+        name: serverState.activePanchayat.name || 'सूरज पुरा',
+        tehsil: serverState.activePanchayat.tehsil || 'बैरसिया जनपद (AC #149)',
+        district: serverState.activePanchayat.district || 'भोपाल (मध्य प्रदेश)',
+        voters: Number(serverState.activePanchayat.voters) || 3500,
         isDemo: false,
-        villages: serverState.activePanchayat.villages || ['महौदिया'],
+        villages: serverState.activePanchayat.villages || [
+          'सूरजपुरा',
+          'बाबूखेड़ी',
+          'उमरिया',
+          'सिंधौड़ा',
+        ],
         boothNames: serverState.activePanchayat.boothNames || {},
       });
     }
@@ -623,7 +821,11 @@ export function App() {
       if (res.ok) {
         const json = await res.json();
         if (json.state) {
-          applyServerCampaignState(json.state);
+          applyServerCampaignState(
+            json.state,
+            payload.type === 'switch_panchayat' ||
+              payload.type === 'clear_all_test_runs'
+          );
         }
         setLastInspectedApi({
           url: `POST /api/write (${String(payload.type)})`,
@@ -641,21 +843,30 @@ export function App() {
     let eventSource: EventSource | null = null;
     const isStandaloneApk = isRunningInStandaloneAndroidApk();
 
-    // Immediately hydrate default Mahodiya campaign state synchronously so UI is 100% populated at 0ms
-    const defaultMahodiyaDataset = generateMpPanchayatDataset({
-      id: 'sehore/sehore/mahodiya',
-      name: 'महौदिया',
-      tehsil: 'सीहोर जनपद',
-      district: 'सीहोर (मध्य प्रदेश)',
-      voters: 3640,
-      villages: ['महौदिया', 'सिरपड़ी', 'बड़ियाखेड़ी'],
-      isDemo: false,
-    });
-    hydrateCampaignStateFromDataset(defaultMahodiyaDataset);
+    // Immediately hydrate 100% REAL Berasia AC #149 (Parts 1-4 = 3,500 extracted ECI voters) synchronously at 0ms
+    const defaultBerasiaDataset = getDefaultBerasiaRealDataset();
+    setCachedPortalDataset(defaultBerasiaDataset);
+    setOfficialPortalReceipt(getDefaultBerasiaPortalReceipt());
+    hydrateCampaignStateFromDataset(defaultBerasiaDataset);
 
     (async () => {
       try {
-        // 1. Check if the user has already verified & saved their Gram Panchayat in Dual-Tier Client Storage (IndexedDB + LocalStorage)
+        // Sync any additional server-side OCR-ingested Berasia parts (Parts 5..312)
+        if (!isStandaloneApk) {
+          fetch('/api/berasia/booths?includeExtra=1')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((j) => {
+              if (!cancelled && Array.isArray(j?.extraParts)) {
+                for (const part of j.extraParts) {
+                  registerRealExtractedBoothPart(part);
+                }
+              }
+            })
+            .catch(() => {});
+        }
+
+        // 1. Check if the user has already verified & saved a Berasia Gram Panchayat in Dual-Tier Client Storage
+        // (Ignore stale pre-pivot 'sehore/sehore/mahodiya' cache so the app opens directly on real Berasia AC #149)
         let loadedFromLocal = false;
         try {
           const lastGpRaw = window.localStorage.getItem(
@@ -663,32 +874,44 @@ export function App() {
           );
           if (lastGpRaw) {
             const lastGp = JSON.parse(lastGpRaw);
-            const cachedBundle = await loadPortalPanchayatFromClientStorage(
-              lastGp.id
-            );
-            if (!cancelled && cachedBundle?.dataset?.roll) {
-              const ds = cachedBundle.dataset as PhuleraDataset;
-              const vCount = ds.roll.people.filter(
-                (p) => p.v === 1 && p.act === 1
-              ).length;
-              setCachedPortalDataset(ds);
-              setOfficialPortalReceipt(
-                cachedBundle.officialPortalReceipt || null
+            const isStaleMahodiya =
+              lastGp?.id === 'sehore/sehore/mahodiya';
+            const isStalePreOcrSoorajPura =
+              lastGp?.id === 'bhopal/berasia/sooraj-pura';
+            if (lastGp?.id && !isStaleMahodiya && !isStalePreOcrSoorajPura) {
+              const cachedBundle = await loadPortalPanchayatFromClientStorage(
+                lastGp.id
               );
-              setPortalStorageTier('indexeddb+localstorage');
-              setActivePanchayat({
-                id: lastGp.id,
-                name: lastGp.name,
-                tehsil: lastGp.tehsil,
-                district: lastGp.district,
-                voters: vCount,
-                isDemo: false,
-                villages: lastGp.villages || [lastGp.name],
-                boothNames: {},
-              });
-              hydrateCampaignStateFromDataset(ds);
-              await hydrateLocalOverlayForGp(lastGp.id);
-              loadedFromLocal = true;
+              if (!cancelled && cachedBundle?.dataset?.roll) {
+                const ds = cachedBundle.dataset as PhuleraDataset;
+                const vCount = ds.roll.people.filter(
+                  (p) => p.v === 1 && p.act === 1
+                ).length;
+                setCachedPortalDataset(ds);
+                setOfficialPortalReceipt(
+                  cachedBundle.officialPortalReceipt
+                    ? {
+                        ...cachedBundle.officialPortalReceipt,
+                        gpId: lastGp.id,
+                        gpName: lastGp.name,
+                      }
+                    : null
+                );
+                setPortalStorageTier('indexeddb+localstorage');
+                setActivePanchayat({
+                  id: lastGp.id,
+                  name: lastGp.name,
+                  tehsil: lastGp.tehsil,
+                  district: lastGp.district,
+                  voters: vCount,
+                  isDemo: false,
+                  villages: lastGp.villages || [lastGp.name],
+                  boothNames: {},
+                });
+                hydrateCampaignStateFromDataset(ds);
+                await hydrateLocalOverlayForGp(lastGp.id);
+                loadedFromLocal = true;
+              }
             }
           }
         } catch {
@@ -701,21 +924,25 @@ export function App() {
             const campRes = await fetch('/api/campaign').catch(() => null);
             const campJson =
               campRes && campRes.ok ? await campRes.json() : null;
-            if (!cancelled && campJson?.state) {
-              applyServerCampaignState(campJson.state);
+            if (
+              !cancelled &&
+              campJson?.state &&
+              campJson.state.activePanchayat?.id !== 'sehore/sehore/mahodiya'
+            ) {
+              applyServerCampaignState(campJson.state, true);
               setLiveConnected(true);
             }
           } catch {
-            // Keep bundled Mahodiya state
+            // Keep bundled real Berasia AC #149 state
           }
         }
 
-        // Also hydrate any local overlay edits for the default active Panchayat
+        // Also hydrate any local overlay edits for the default active Berasia Panchayat
         if (!loadedFromLocal && !cancelled) {
-          await hydrateLocalOverlayForGp('sehore/sehore/mahodiya');
+          await hydrateLocalOverlayForGp('bhopal/berasia/sooraj-pura');
         }
       } catch {
-        // Never block UI or show Failed to fetch; bundled 55-district MP data is already active
+        // Never block UI or show Failed to fetch; bundled real Berasia AC #149 data is already active
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -735,7 +962,7 @@ export function App() {
           try {
             const msg = JSON.parse(e.data);
             if (msg.state) {
-              applyServerCampaignState(msg.state);
+              applyServerCampaignState(msg.state, false);
               setLiveConnected(true);
             }
           } catch {
@@ -758,23 +985,39 @@ export function App() {
     };
   }, []);
 
-  // Effective Panchayat Dataset: prioritizes official ECI CAPTCHA-verified dataset stored in client localStorage,
-  // or builds from Official 2024 Revision-2 ECI Roll Registry (e.g., AC-149 Berasia Parts 1-4)
+  // Strictly scope officialPortalReceipt & cachedPortalDataset to activePanchayat.id so downloaded rolls from another Janpad/Panchayat never bleed across
+  const scopedOfficialPortalReceipt = useMemo(() => {
+    if (!officialPortalReceipt) return null;
+    if (
+      officialPortalReceipt.gpId &&
+      officialPortalReceipt.gpId !== activePanchayat.id
+    ) {
+      return null;
+    }
+    return officialPortalReceipt;
+  }, [officialPortalReceipt, activePanchayat.id]);
+
+  // Effective Panchayat Dataset: prioritizes official ECI CAPTCHA-verified dataset stored in client localStorage for THIS exact Panchayat,
+  // or builds from Official 2024 Revision-2 ECI Roll Registry
   const effectivePhuleraData: PhuleraDataset = useMemo(() => {
-    const baseDataset =
+    const isCachedForActiveGp =
       cachedPortalDataset &&
-      cachedPortalDataset.roll?.name === activePanchayat.name
-        ? cachedPortalDataset
-        : buildOfficialRollDatasetForSelectedParts({
-            gp: {
-              id: activePanchayat.id,
-              name: activePanchayat.name,
-              tehsil: activePanchayat.tehsil,
-              district: activePanchayat.district,
-              voters: activePanchayat.voters,
-              villages: activePanchayat.villages,
-            },
-          });
+      cachedPortalDataset.roll?.name === activePanchayat.name &&
+      (!officialPortalReceipt?.gpId ||
+        officialPortalReceipt.gpId === activePanchayat.id);
+
+    const baseDataset = isCachedForActiveGp
+      ? cachedPortalDataset
+      : buildOfficialRollDatasetForSelectedParts({
+          gp: {
+            id: activePanchayat.id,
+            name: activePanchayat.name,
+            tehsil: activePanchayat.tehsil,
+            district: activePanchayat.district,
+            voters: activePanchayat.voters,
+            villages: activePanchayat.villages,
+          },
+        });
     return {
       ...baseDataset,
       camp: {
@@ -783,7 +1026,12 @@ export function App() {
           candidates.length > 0 ? candidates : baseDataset.camp.candidates,
       },
     };
-  }, [activePanchayat, candidates, cachedPortalDataset]);
+  }, [
+    activePanchayat,
+    candidates,
+    cachedPortalDataset,
+    officialPortalReceipt,
+  ]);
 
   // Computed Vote Tally
   const tally = useMemo(() => {
@@ -1188,42 +1436,16 @@ export function App() {
     setPortalImportedPdfFiles([]);
     setPortalCaptchaLoading(true);
     try {
-      if (!isRunningInStandaloneAndroidApk()) {
-        try {
-          const qs = new URLSearchParams({
-            gpId: gp.id,
-            name: gp.name,
-            district: gp.district,
-          }).toString();
-          const r = await fetch(`/api/eci/gp-portal-init?${qs}`);
-          if (r.ok) {
-            const j = await r.json();
-            if (j?.gpMatch) {
-              setPortalGpMatch(j.gpMatch);
-              const defParts =
-                Array.isArray(j.gpMatch.defaultSelectedPartNumbers) &&
-                j.gpMatch.defaultSelectedPartNumbers.length > 0
-                  ? j.gpMatch.defaultSelectedPartNumbers
-                  : [Number(j.gpMatch.partNumber) || 1];
-              setPortalSelectedPartNumbers(defParts);
-            }
-            if (j?.captcha?.dataUrl) {
-              setPortalCaptcha(j.captcha);
-              return;
-            }
-          }
-        } catch {
-          // Fall through to 3-tier ECI client
-        }
-      }
-      // Standalone Android App or Direct/On-Device 3-Tier ECI Gateway mode
-      const clientMatch = matchGpToBoothClientSide(gp);
-      setPortalGpMatch(clientMatch);
-      setPortalSelectedPartNumbers(
-        clientMatch.defaultSelectedPartNumbers?.length
-          ? clientMatch.defaultSelectedPartNumbers
-          : [clientMatch.partNumber]
-      );
+      // Load full 250-420+ booths for the GP's Assembly Constituency on both Android APK and Web
+      const fullMatch = await fetchFullAcBoothsClientOrCloud({ gp });
+      setPortalGpMatch(fullMatch);
+      const defParts =
+        Array.isArray(fullMatch.defaultSelectedPartNumbers) &&
+        fullMatch.defaultSelectedPartNumbers.length > 0
+          ? fullMatch.defaultSelectedPartNumbers
+          : [Number(fullMatch.partNumber) || 1];
+      setPortalSelectedPartNumbers(defParts);
+
       const directCap = await fetchEciCaptchaDirectOrNative();
       setPortalCaptcha(directCap);
     } catch {
@@ -1235,35 +1457,29 @@ export function App() {
   };
 
   const handlePortalSwitchAc = async (nextAcNumber: number) => {
-    if (!portalGpMatch) return;
+    if (!portalGpMatch || !pendingPortalGp) return;
     try {
-      const r = await fetch(
-        `/api/eci/ac-booths?districtCd=${encodeURIComponent(
-          portalGpMatch.districtCd
-        )}&acNumber=${nextAcNumber}`
-      );
-      if (r.ok) {
-        const j = await r.json();
-        if (j?.ok && Array.isArray(j.candidateBooths)) {
-          const firstBooth = j.candidateBooths[0] || {
-            partId: Number(`${nextAcNumber}0001`),
-            partNumber: 1,
-            partName: 'बूथ 1',
-          };
-          setPortalGpMatch({
-            ...portalGpMatch,
-            acNumber: j.acNumber,
-            acNameHi: j.acNameHi,
-            acNameEn: j.acNameEn,
-            partId: firstBooth.partId,
-            partNumber: firstBooth.partNumber,
-            partName: firstBooth.partName,
-            candidateBooths: j.candidateBooths,
-          });
-          setPortalSelectedPartNumbers([firstBooth.partNumber]);
-          return;
-        }
-      }
+      const fullMatch = await fetchFullAcBoothsClientOrCloud({
+        gp: pendingPortalGp,
+        targetDistrictCd: portalGpMatch.districtCd,
+        targetAcNumber: nextAcNumber,
+      });
+      const firstBooth = fullMatch.candidateBooths?.[0] || {
+        partId: Number(`${nextAcNumber}0001`),
+        partNumber: 1,
+        partName: 'बूथ 1',
+      };
+      setPortalGpMatch({
+        ...portalGpMatch,
+        ...fullMatch,
+        acNumber: fullMatch.acNumber,
+        acNameHi: fullMatch.acNameHi,
+        partId: firstBooth.partId,
+        partNumber: firstBooth.partNumber,
+        partName: firstBooth.partName,
+        candidateBooths: fullMatch.candidateBooths,
+      });
+      setPortalSelectedPartNumbers([firstBooth.partNumber]);
     } catch {
       // Fallback for offline mode
     }
@@ -1342,21 +1558,6 @@ export function App() {
     setPortalCaptchaLoading(true);
     setPortalCaptchaError('');
     try {
-      if (!isRunningInStandaloneAndroidApk()) {
-        try {
-          const r = await fetch('/api/eci/live-captcha');
-          if (r.ok) {
-            const j = await r.json();
-            if (j?.ok && j.dataUrl) {
-              setPortalCaptcha({ captchaId: j.captchaId, dataUrl: j.dataUrl });
-              setPortalCaptchaInput('');
-              return;
-            }
-          }
-        } catch {
-          // Fall through to 3-tier ECI client
-        }
-      }
       const directCap = await fetchEciCaptchaDirectOrNative();
       setPortalCaptcha(directCap);
       setPortalCaptchaInput('');
@@ -1390,8 +1591,12 @@ export function App() {
       boothNames[k] = (v as { name: string }).name;
     }
 
+    const stampedReceipt = receipt
+      ? { ...receipt, gpId: gp.id, gpName: gp.name }
+      : null;
+
     setCachedPortalDataset(dataset);
-    setOfficialPortalReceipt(receipt);
+    setOfficialPortalReceipt(stampedReceipt);
     setActivePanchayat({
       id: gp.id,
       name: gp.name,
@@ -1534,7 +1739,13 @@ export function App() {
       }
 
       const dataset = j.dataset as PhuleraDataset;
-      const receipt = j.officialPortalReceipt;
+      const receipt = j.officialPortalReceipt
+        ? {
+            ...j.officialPortalReceipt,
+            gpId: pendingPortalGp.id,
+            gpName: pendingPortalGp.name,
+          }
+        : null;
 
       // Save permanently into Dual-Tier Client Storage (IndexedDB + LocalStorage Receipt Index)
       const savedBundle = await savePortalPanchayatToClientStorage(
@@ -1609,7 +1820,40 @@ export function App() {
       }
     }
 
-    // 2. Not in Client Storage yet -> Open Official ECI CAPTCHA Verification Modal
+    // 2. If switching to a different Panchayat that is not yet in Client Storage,
+    // immediately clear any previous Panchayat's downloaded rolls & activate the new GP's default roll
+    if (gp.id !== activePanchayat.id) {
+      setCachedPortalDataset(null);
+      setOfficialPortalReceipt(null);
+      setPortalStorageTier(null);
+      const freshDataset = buildOfficialRollDatasetForSelectedParts({ gp });
+      const freshVoters = freshDataset.roll.people.filter(
+        (p) => p.v === 1 && p.act === 1
+      ).length;
+      const boothNames: Record<string, string> = {};
+      for (const [k, v] of Object.entries(freshDataset.roll.booth_names || {})) {
+        boothNames[k] = (v as { name: string }).name;
+      }
+      setActivePanchayat({
+        id: gp.id,
+        name: gp.name,
+        tehsil: gp.tehsil,
+        district: gp.district,
+        voters: freshVoters,
+        isDemo: false,
+        villages: gp.villages || [gp.name],
+        boothNames,
+      });
+      hydrateCampaignStateFromDataset(freshDataset);
+      await hydrateLocalOverlayForGp(gp.id);
+      postLiveMutation({
+        type: 'switch_panchayat',
+        ...gp,
+        voters: freshVoters,
+      });
+    }
+
+    // 3. Open Official ECI CAPTCHA Verification Modal for the selected Panchayat
     setShowMereChunavSheet(false);
     openPortalCaptchaModalForGp(gp);
   };
@@ -1701,7 +1945,13 @@ export function App() {
       }
 
       const dataset = j.dataset as PhuleraDataset;
-      const receipt = j.officialPortalReceipt;
+      const receipt = j.officialPortalReceipt
+        ? {
+            ...j.officialPortalReceipt,
+            gpId: activePanchayat.id,
+            gpName: activePanchayat.name,
+          }
+        : null;
       const savedBundle = await savePortalPanchayatToClientStorage(
         activePanchayat,
         dataset,
@@ -1718,7 +1968,11 @@ export function App() {
       }
 
       setCachedPortalDataset(dataset);
-      setOfficialPortalReceipt(savedBundle.officialPortalReceipt);
+      setOfficialPortalReceipt({
+        ...savedBundle.officialPortalReceipt,
+        gpId: activePanchayat.id,
+        gpName: activePanchayat.name,
+      });
       setActivePanchayat((prev) => ({
         ...prev,
         voters: nextVotersCount,
@@ -1746,7 +2000,9 @@ export function App() {
     ).length;
 
     const updatedReceipt = {
-      ...(officialPortalReceipt || {}),
+      ...(scopedOfficialPortalReceipt || {}),
+      gpId: activePanchayat.id,
+      gpName: activePanchayat.name,
       verified: true,
       verifiedAt: new Date().toISOString(),
       stateCd: 'S12',
@@ -1779,7 +2035,11 @@ export function App() {
     }
 
     setCachedPortalDataset(nextDataset);
-    setOfficialPortalReceipt(savedBundle.officialPortalReceipt);
+    setOfficialPortalReceipt({
+      ...savedBundle.officialPortalReceipt,
+      gpId: activePanchayat.id,
+      gpName: activePanchayat.name,
+    });
     setActivePanchayat((prev) => ({
       ...prev,
       voters: nextVotersCount,
@@ -1841,56 +2101,56 @@ export function App() {
     {
       id: 'bhopal/berasia/sooraj-pura',
       name: 'सूरज पुरा',
-      label: 'सूरज पुरा (बैरसिया · 3,539 · 4 ECI बूथ)',
-      tehsil: 'बैरसिया जनपद',
+      label: 'सूरज पुरा (भाग #1-4 · 3,500 असली ECI वोट)',
+      tehsil: 'बैरसिया जनपद (AC #149)',
       district: 'भोपाल (मध्य प्रदेश)',
-      voters: 3539,
-      villages: ['सूरज पुरा', 'बाबूखेड़ी', 'उमरिया', 'सिंधौड़ा'],
+      voters: 3500,
+      villages: ['सूरजपुरा', 'बाबूखेड़ी', 'उमरिया', 'सिंधौड़ा'],
     },
     {
-      id: 'sehore/sehore/mahodiya',
-      name: 'महौदिया',
-      label: 'महौदिया (सीहोर · 3,640)',
-      tehsil: 'सीहोर जनपद',
-      district: 'सीहोर (मध्य प्रदेश)',
-      voters: 3640,
-      villages: ['महौदिया', 'सिरपड़ी', 'बड़ियाखेड़ी'],
+      id: 'bhopal/berasia/umariya',
+      name: 'उमरिया',
+      label: 'उमरिया (भाग #2 · 841 असली ECI वोट)',
+      tehsil: 'बैरसिया जनपद',
+      district: 'भोपाल (मध्य प्रदेश)',
+      voters: 841,
+      villages: ['उमरिया', 'बैरसिया'],
+    },
+    {
+      id: 'bhopal/berasia/sindhouda',
+      name: 'सिंधौड़ा',
+      label: 'सिंधौड़ा (भाग #3-4 · 1,631 असली ECI वोट)',
+      tehsil: 'बैरसिया जनपद',
+      district: 'भोपाल (मध्य प्रदेश)',
+      voters: 1631,
+      villages: ['सिंधौड़ा'],
+    },
+    {
+      id: 'bhopal/berasia/dongargaon',
+      name: 'डोंगरगांव',
+      label: 'डोंगरगांव (भाग #36 · 454 वोट · PDF अपलोड)',
+      tehsil: 'बैरसिया जनपद',
+      district: 'भोपाल (मध्य प्रदेश)',
+      voters: 454,
+      villages: ['डोंगरगांव'],
+    },
+    {
+      id: 'bhopal/berasia/bagsi',
+      name: 'बग्सी',
+      label: 'बग्सी (भाग #53 · 1,075 वोट · PDF अपलोड)',
+      tehsil: 'बैरसिया जनपद',
+      district: 'भोपाल (मध्य प्रदेश)',
+      voters: 1075,
+      villages: ['बग्सी'],
     },
     {
       id: 'bhopal/berasia/gunaga',
       name: 'गुनगा',
-      label: 'गुनगा (बैरसिया · 4,420)',
+      label: 'गुनगा (भाग #233-235 · 3,086 वोट · PDF अपलोड)',
       tehsil: 'बैरसिया जनपद',
       district: 'भोपाल (मध्य प्रदेश)',
-      voters: 4420,
+      voters: 3086,
       villages: ['गुनगा', 'रतुआ', 'हर्राखेड़ा'],
-    },
-    {
-      id: 'bhopal/phanda/ratibad',
-      name: 'रातीबड़',
-      label: 'रातीबड़ (भोपाल · 4,650)',
-      tehsil: 'फंदा जनपद',
-      district: 'भोपाल (मध्य प्रदेश)',
-      voters: 4650,
-      villages: ['रातीबड़', 'नीलबड़', 'सूरज नगर'],
-    },
-    {
-      id: 'indore/sanwer/kshipra',
-      name: 'क्षिप्रा',
-      label: 'क्षिप्रा (इंदौर · 5,240)',
-      tehsil: 'सांवेर जनपद',
-      district: 'इंदौर (मध्य प्रदेश)',
-      voters: 5240,
-      villages: ['क्षिप्रा', 'डकाच्या', 'पीरकराड़िया'],
-    },
-    {
-      id: 'sehore/ashta/amlaha',
-      name: 'अमलाहा',
-      label: 'अमलाहा (आष्टा · 3,760)',
-      tehsil: 'आष्टा जनपद',
-      district: 'सीहोर (मध्य प्रदेश)',
-      voters: 3760,
-      villages: ['अमलाहा', 'धामंदा'],
     },
   ];
 
@@ -2086,12 +2346,12 @@ export function App() {
               {route.screen !== 'landing' && (
                 <div
                   className={`px-3.5 py-2 text-[11px] font-extrabold flex items-center justify-between gap-2 border-b ${
-                    officialPortalReceipt
+                    scopedOfficialPortalReceipt
                       ? 'bg-emerald-950 text-emerald-100 border-emerald-800'
                       : 'bg-amber-950 text-amber-100 border-amber-800'
                   }`}
                 >
-                  {officialPortalReceipt ? (
+                  {scopedOfficialPortalReceipt ? (
                     <div className="truncate">
                       ✓ ECI सत्यापित ·{' '}
                       {portalStorageTier === 'indexeddb+localstorage'
@@ -2120,7 +2380,7 @@ export function App() {
                       }
                       className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-white text-[10px] font-extrabold cursor-pointer"
                     >
-                      {officialPortalReceipt ? 'सिंक ↻' : 'CAPTCHA →'}
+                      {scopedOfficialPortalReceipt ? 'सिंक ↻' : 'CAPTCHA →'}
                     </button>
                   </div>
                 </div>
@@ -2168,10 +2428,18 @@ export function App() {
                   onOpenVideoWalkthrough={() => setShowVideoWalkthrough(true)}
                   onInstallApp={() =>
                     triggerToast(
-                      'सरपंच जीतो ऐप आपके होम स्क्रीन के लिए तैयार है!'
+                      'SarpanchJeeto-MP-v1.0.apk डाउनलोड शुरू हो गया! (बैरसिया AC #149 वर्ज़न)'
                     )
                   }
                   onToast={triggerToast}
+                  authUserEmail={currentUser?.email || null}
+                  authDisplayName={
+                    userProfile?.displayName || currentUser?.displayName || null
+                  }
+                  onOpenLogin={() => {
+                    setAuthModalError(null);
+                    setShowLoginModal(true);
+                  }}
                 />
               )}
 
@@ -2501,6 +2769,21 @@ export function App() {
                   onNavigate={(r) => setRoute(r)}
                   onResetServerDemo={handleClearAllTestRuns}
                   onToast={triggerToast}
+                  authUser={
+                    currentUser
+                      ? {
+                          displayName:
+                            userProfile?.displayName || currentUser.displayName,
+                          email: currentUser.email,
+                        }
+                      : null
+                  }
+                  cloudSynced={cloudSynced}
+                  onGoogleLogin={() => {
+                    setAuthModalError(null);
+                    setShowLoginModal(true);
+                  }}
+                  onGoogleSignOut={handleGoogleSignOut}
                 />
               )}
 
@@ -2573,7 +2856,7 @@ export function App() {
                     villages: activePanchayat.villages,
                   }}
                   dataset={effectivePhuleraData}
-                  officialPortalReceipt={officialPortalReceipt}
+                  officialPortalReceipt={scopedOfficialPortalReceipt}
                   onBack={() => setRoute({ screen: 'home' })}
                   onNavigate={(r) => setRoute(r)}
                   onApplyUpdatedBoothRolls={handleApplyUpdatedBoothRolls}
@@ -2642,7 +2925,9 @@ export function App() {
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 border border-slate-200">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-slate-900">
-                सरपंच जीतो (म.प्र.) में लॉगइन करें
+                {currentUser
+                  ? 'आपका Google खाता'
+                  : 'सरपंच जीतो (म.प्र.) में लॉगइन करें'}
               </h3>
               <button
                 type="button"
@@ -2653,30 +2938,89 @@ export function App() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              अपनी मध्य प्रदेश ग्राम पंचायत या टीम के खाते में जाने के लिए लॉगइन करें या
-              55 ज़िलों में से अपनी पंचायत चुनें।
-            </p>
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              className="w-full py-3 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-extrabold cursor-pointer flex items-center justify-center gap-2"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>
-                Google से लॉगइन करें ({effectivePhuleraData.roll.name} · Firebase)
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowLoginModal(false);
-                setRoute({ screen: 'chunav' });
-              }}
-              className="w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer"
-            >
-              म.प्र. की नई पंचायत चुनें (55 ज़िले)
-            </button>
+
+            {currentUser ? (
+              <div className="space-y-3">
+                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1">
+                  <div className="text-sm font-extrabold text-emerald-950">
+                    {userProfile?.displayName || currentUser.displayName || 'सरपंच उम्मीदवार'}
+                  </div>
+                  <div className="text-xs text-emerald-800">{currentUser.email}</div>
+                  <div className="text-[11px] font-bold text-emerald-700 pt-1">
+                    ✓ Firebase क्लाउड सिंक सक्रिय ·{' '}
+                    {userProfile?.assignedPanchayatName || effectivePhuleraData.roll.name}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleGoogleSignOut();
+                    setShowLoginModal(false);
+                  }}
+                  className="w-full py-3 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-extrabold cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Google खाते से लॉगआउट करें</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  अपने Google खाते से लॉगइन करके वोटों का हिसाब, पक्ष-विपक्ष, फ़ोन नंबर और
+                  बूथ टिक Firebase क्लाउड में सुरक्षित रखें।
+                </p>
+
+                {isAndroidStandaloneApkWebView() ? (
+                  <div className="space-y-2.5">
+                    <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+                      <strong>Android APK सूचना:</strong> Google सुरक्षा नीति के कारण
+                      इन-ऐप WebView में Google पॉपअप लॉगिन ब्लॉक होता है। ऑफ़लाइन APK
+                      बिना लॉगिन के पूरा काम करता है; क्लाउड सिंक के लिए Chrome में खोलें:
+                    </div>
+                    <a
+                      href={LIVE_WEB_AUTH_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-full py-3 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-extrabold flex items-center justify-center gap-2"
+                    >
+                      <LogIn className="w-4 h-4" />
+                      <span>Chrome में खोलकर Google लॉगिन करें</span>
+                    </a>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={authSubmitting}
+                    onClick={handleGoogleSignIn}
+                    className="w-full py-3 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-sm font-extrabold cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    <span>
+                      {authSubmitting
+                        ? 'Google लॉगिन हो रहा है...'
+                        : `Google से लॉगइन करें (${effectivePhuleraData.roll.name})`}
+                    </span>
+                  </button>
+                )}
+
+                {authModalError && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-semibold leading-relaxed">
+                    {authModalError}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowLoginModal(false);
+                    setRoute({ screen: 'chunav' });
+                  }}
+                  className="w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer"
+                >
+                  म.प्र. की नई पंचायत चुनें (55 ज़िले)
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -2840,7 +3184,12 @@ export function App() {
                     >
                       {portalGpMatch.allDistrictAcs.map((ac: any) => (
                         <option key={ac.acNumber} value={ac.acNumber}>
-                          #{ac.acNumber} - {ac.acNameHi} ({ac.boothCount} बूथ)
+                          #{ac.acNumber} - {ac.acNameHi} (
+                          {ac.boothCount ||
+                            ac.totalParts ||
+                            portalGpMatch.candidateBooths?.length ||
+                            312}{' '}
+                          बूथ)
                         </option>
                       ))}
                     </select>
@@ -2901,15 +3250,16 @@ export function App() {
                     {(portalGpMatch.candidateBooths || [])
                       .filter((b: any) => {
                         if (!portalBoothSearch.trim()) return true;
-                        const q = portalBoothSearch.trim().toLowerCase();
+                        const q = portalBoothSearch.trim();
                         return (
-                          String(b.partNumber).includes(q) ||
-                          String(b.partName || '')
-                            .toLowerCase()
-                            .includes(q)
+                          String(b.partNumber).includes(q.toLowerCase()) ||
+                          matchesSearchQuery(
+                            [b.partNumber, b.partName, b.partNameHi],
+                            q
+                          )
                         );
                       })
-                      .slice(0, 60)
+                      .slice(0, 450)
                       .map((b: any) => {
                         const isChecked = portalSelectedPartNumbers.includes(
                           Number(b.partNumber)

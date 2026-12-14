@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronRight,
   Gift,
+  LogIn,
   LogOut,
   Mail,
   MapPin,
@@ -45,6 +46,10 @@ interface MoreScreenProps {
   onNavigate: (route: AppRoute) => void;
   onResetServerDemo: () => void;
   onToast: (msg: string) => void;
+  authUser?: { displayName?: string | null; email?: string | null } | null;
+  cloudSynced?: boolean;
+  onGoogleLogin?: () => void;
+  onGoogleSignOut?: () => void;
 }
 
 export const MoreScreen: React.FC<MoreScreenProps> = ({
@@ -59,6 +64,10 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({
   onNavigate,
   onResetServerDemo,
   onToast,
+  authUser,
+  cloudSynced,
+  onGoogleLogin,
+  onGoogleSignOut,
 }) => {
   const [electionDate, setElectionDate] = useState<string>('');
   const [showDateInput, setShowDateInput] = useState(false);
@@ -228,6 +237,54 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({
       </div>
 
       <div className="p-3.5 space-y-3.5 flex-1">
+        {/* Google Login & Firebase Cloud Sync Account Card */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold text-slate-400">
+              Google खाता · Firebase क्लाउड सिंक
+            </div>
+            {authUser?.email ? (
+              <>
+                <div className="text-sm font-extrabold text-slate-900 truncate mt-0.5">
+                  {authUser.displayName || authUser.email}
+                </div>
+                <div className="text-xs text-emerald-700 font-semibold truncate">
+                  {authUser.email} ·{' '}
+                  {cloudSynced ? 'क्लाउड सिंक सक्रिय ✓' : 'जुड़ा हुआ ✓'}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="text-sm font-extrabold text-slate-900 mt-0.5">
+                  Google से लॉगइन करें
+                </div>
+                <div className="text-xs text-slate-500 mt-0.5">
+                  अपना अभियान डेटा और पंचायत क्लाउड में सुरक्षित रखें
+                </div>
+              </>
+            )}
+          </div>
+          {authUser?.email ? (
+            <button
+              type="button"
+              onClick={onGoogleSignOut}
+              className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>लॉगआउट</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onGoogleLogin}
+              className="px-3.5 py-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-extrabold flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>लॉगइन</span>
+            </button>
+          )}
+        </div>
+
         {/* Top Full-Width Blue Button: नया चुनाव (matches XRecorder 01:51) */}
         <button
           type="button"

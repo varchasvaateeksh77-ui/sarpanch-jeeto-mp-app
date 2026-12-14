@@ -31,6 +31,13 @@ import {
   computeEciVoterGrid30Boxes,
   inspectEciPdfBuffer,
 } from './eciPdfExtractor';
+import { matchGpToBoothClientSide } from './eciDirectClient';
+import {
+  BERASIA_AC149_BOOTH_BY_PART,
+  BERASIA_AC149_BOOTH_INDEX,
+  findBerasiaPartsForGp,
+  getDefaultBerasiaRealDataset,
+} from './berasiaRealData';
 
 test('karpathy/llm-council parseRankingFromText extracts numbered FINAL RANKING list accurately', () => {
   const sampleEvaluation = `Response A provides good detail on X but misses Y.
@@ -378,15 +385,15 @@ test('Official 2024 ECI Final Electoral Roll Revision-2 PDFs (AC 149 Berasia Par
   assert.equal(AC149_BERASIA_OFFICIAL_ROLL_PARTS[4].maleVoters, 465);
   assert.equal(AC149_BERASIA_OFFICIAL_ROLL_PARTS[4].femaleVoters, 410);
 
-  // Full Sooraj Pura 4-booth cluster (Parts 1, 2, 3, 4 = 3,539 voters)
+  // Full Sooraj Pura 4-booth cluster (100% REAL Gemini Vision OCR-extracted Parts 1, 2, 3, 4 = 3,500 active voters)
   const fullCluster = buildOfficialRollDatasetForSelectedParts({
     gp: {
       id: 'bhopal/berasia/sooraj-pura',
       name: 'सूरज पुरा',
       tehsil: 'बैरसिया जनपद',
       district: 'भोपाल (मध्य प्रदेश)',
-      voters: 3539,
-      villages: ['सूरज पुरा', 'बाबूखेड़ी', 'उमरिया', 'सिंधौड़ा'],
+      voters: 3500,
+      villages: ['सूरजपुरा', 'बाबूखेड़ी', 'उमरिया', 'सिंधौड़ा'],
     },
     acNumber: 149,
     selectedParts: [1, 2, 3, 4],
@@ -395,17 +402,20 @@ test('Official 2024 ECI Final Electoral Roll Revision-2 PDFs (AC 149 Berasia Par
   const activeVotersAll4 = fullCluster.roll.people.filter(
     (p) => p.v === 1 && p.act === 1
   );
-  assert.equal(activeVotersAll4.length, 3539);
+  assert.equal(activeVotersAll4.length, 3500);
   assert.equal(
     activeVotersAll4.filter((p) => p.g === 'm').length,
-    541 + 471 + 410 + 465
+    541 + 470 + 410 + 456
   );
   assert.equal(
     activeVotersAll4.filter((p) => p.g === 'f').length,
-    487 + 370 + 385 + 410
+    487 + 371 + 385 + 380
   );
+  // Zero pre-faked leanings and zero fake phone numbers on real extracted rolls
+  assert.equal(fullCluster.camp.leaning.length, 0);
+  assert.equal(fullCluster.camp.phones.length, 0);
 
-  // Verify real voters from the 4 uploaded PDFs exist with their exact EPIC IDs
+  // Verify real voters from all 4 official PDFs exist with their exact EPIC IDs
   const rakesh = activeVotersAll4.find((p) => p.e === 'TUA2741437');
   assert.ok(rakesh, 'Rakesh Lodhi (TUA2741437) from Part 1 Sooraj Pura PDF must exist');
   assert.equal(rakesh.n, 'राकेश लोधी');
@@ -422,7 +432,20 @@ test('Official 2024 ECI Final Electoral Roll Revision-2 PDFs (AC 149 Berasia Par
   assert.ok(mohan, 'Mohan Singh (TUA2490076) from Part 4 Sindhouda Booth 2 PDF must exist');
   assert.equal(mohan.n, 'मोहन सिंह');
 
-  // Verify selective single-roll download wrapper (e.g. only Part 1 = 1,028 voters)
+  // Verify default Berasia real dataset & exact 312-booth directory counts
+  const defaultBerasia = getDefaultBerasiaRealDataset();
+  assert.equal(defaultBerasia.roll.people.length, 3500);
+  assert.equal(BERASIA_AC149_BOOTH_INDEX.length, 312);
+  assert.deepEqual(findBerasiaPartsForGp('bhopal/berasia/dongargaon', 'डोंगरगांव'), [36]);
+  assert.equal(BERASIA_AC149_BOOTH_BY_PART.get(36)?.electorCount, 454);
+  assert.deepEqual(findBerasiaPartsForGp('bhopal/berasia/bagsi', 'बग्सी'), [53]);
+  assert.equal(BERASIA_AC149_BOOTH_BY_PART.get(53)?.electorCount, 1075);
+  assert.deepEqual(findBerasiaPartsForGp('bhopal/berasia/gunaga', 'गुनगा'), [233, 234, 235]);
+  assert.equal(BERASIA_AC149_BOOTH_BY_PART.get(233)?.electorCount, 1016);
+  assert.equal(BERASIA_AC149_BOOTH_BY_PART.get(234)?.electorCount, 1018);
+  assert.equal(BERASIA_AC149_BOOTH_BY_PART.get(235)?.electorCount, 1052);
+
+  // Verify selective single-roll download wrapper (e.g. only Part 1 = 1,028 real voters)
   const part1Only = buildOfficialRollDatasetForSelectedParts({
     gp: {
       id: 'bhopal/berasia/sooraj-pura',
@@ -438,7 +461,7 @@ test('Official 2024 ECI Final Electoral Roll Revision-2 PDFs (AC 149 Berasia Par
     1028
   );
 
-  // Verify Sindhouda 2-roll selection (Parts 3 & 4 = 795 + 875 = 1,670 voters)
+  // Verify Sindhouda 2-roll selection (Parts 3 & 4 = 795 + 836 = 1,631 real active voters)
   const sindhoudaParts = buildOfficialRollDatasetForSelectedParts({
     gp: {
       id: 'bhopal/berasia/sindhouda',
@@ -451,7 +474,7 @@ test('Official 2024 ECI Final Electoral Roll Revision-2 PDFs (AC 149 Berasia Par
   });
   assert.equal(
     sindhoudaParts.roll.people.filter((p) => p.v === 1 && p.act === 1).length,
-    1670
+    1631
   );
 
   // Verify Pure-TS Binary DCTDecode JPEG Stream Extractor & 3x10 Grid Slicer on real ECI PDF
@@ -514,11 +537,11 @@ test('Zero 4-booth limit: Gram Panchayat supports 6, 8, or N polling booths and 
   const sixBoothVoters = sixBoothDataset.roll.people.filter(
     (p) => p.v === 1 && p.act === 1
   );
-  // 3,539 (Parts 1..4) + 910 (Part 5) + 890 (Part 6) = 5,339 voters
-  assert.equal(sixBoothVoters.length, 3539 + 910 + 890);
+  // Real extracted Parts 1..4 (1028 + 841 + 795 + 836 = 3,500) + explicit Part 5 (910) + Part 6 (890)
+  assert.equal(sixBoothVoters.length, 3500 + 910 + 890);
 
-  // Verify exact voter counts exist in all 6 booths (1028, 841, 795, 875, 910, 890)
-  const expectedCounts = [1028, 841, 795, 875, 910, 890];
+  // Verify exact voter counts exist in all 6 booths
+  const expectedCounts = [1028, 841, 795, 836, 910, 890];
   for (let bIdx = 1; bIdx <= 6; bIdx++) {
     const boothVoters = sixBoothVoters.filter((p) => p.b === bIdx);
     assert.equal(
@@ -546,7 +569,95 @@ test('Zero 4-booth limit: Gram Panchayat supports 6, 8, or N polling booths and 
   const eightBoothVoters = eightBoothDataset.roll.people.filter(
     (p) => p.v === 1 && p.act === 1
   );
-  assert.equal(eightBoothVoters.length > 6000, true);
+  assert.equal(eightBoothVoters.length > 5000, true);
 });
+
+test('Phone & Web Parity: Full 312+ AC booths, exact District/Janpad/AC mapping (AC 149 Berasia in Bhopal, AC 159 Sehore for Mahodiya), per-Panchayat isolation, and Ganesh search', () => {
+  // 1. Berasia (Bhopal) must be in Bhopal (S1234), AC 149, with all 312 booths (never 12!)
+  const berasiaMatch = matchGpToBoothClientSide({
+    id: 'bhopal/berasia/dongargaon',
+    name: 'डोंगरगांव',
+    tehsil: 'बैरसिया जनपद',
+    district: 'भोपाल (मध्य प्रदेश)',
+  });
+  assert.equal(berasiaMatch.districtCd, 'S1234');
+  assert.equal(berasiaMatch.districtNameHi, 'भोपाल');
+  assert.equal(berasiaMatch.acNumber, 149);
+  assert.equal(berasiaMatch.acNameHi, 'बैरसिया');
+  assert.equal(
+    berasiaMatch.candidateBooths.length >= 312,
+    true,
+    `Expected >= 312 booths in AC 149 Berasia, got ${berasiaMatch.candidateBooths.length}`
+  );
+  assert.equal(
+    berasiaMatch.allDistrictAcs[0].boothCount >= 312,
+    true,
+    'allDistrictAcs must include boothCount >= 312 so phone dropdown never shows ( बूथ)'
+  );
+
+  // 2. Mahodiya (Sehore Janpad) must match Sehore (S1235) and AC #159 - सीहोर (not #157 - आष्टा or #149 - बैरसिया!)
+  const mahodiyaMatch = matchGpToBoothClientSide({
+    id: 'sehore/sehore/mahodiya',
+    name: 'महौदिया',
+    tehsil: 'सीहोर जनपद',
+    district: 'सीहोर (मध्य प्रदेश)',
+  });
+  assert.equal(mahodiyaMatch.districtCd, 'S1235');
+  assert.equal(mahodiyaMatch.districtNameHi, 'सीहोर');
+  assert.equal(mahodiyaMatch.acNumber, 159);
+  assert.equal(mahodiyaMatch.acNameHi, 'सीहोर');
+  assert.equal(mahodiyaMatch.candidateBooths.length >= 294, true);
+
+  // 3. Amlaha (Ashta Janpad, Sehore) must match Sehore (S1235) and AC #157 - आष्टा (377 booths)
+  const amlahaMatch = matchGpToBoothClientSide({
+    id: 'sehore/ashta/amlaha',
+    name: 'अमलाहा',
+    tehsil: 'आष्टा जनपद',
+    district: 'सीहोर (मध्य प्रदेश)',
+  });
+  assert.equal(amlahaMatch.districtCd, 'S1235');
+  assert.equal(amlahaMatch.acNumber, 157);
+  assert.equal(amlahaMatch.acNameHi, 'आष्टा');
+  assert.equal(amlahaMatch.candidateBooths.length >= 377, true);
+
+  // 4. Dongargaon (bhopal/berasia/dongargaon) must NOT inherit Sooraj Pura's 4 default booths or patriarchs (राकेश लोधी / दीपक लोधी)
+  const dongargaonDataset = buildOfficialRollDatasetForSelectedParts({
+    gp: {
+      id: 'bhopal/berasia/dongargaon',
+      name: 'डोंगरगांव',
+      tehsil: 'बैरसिया जनपद',
+      district: 'भोपाल (मध्य प्रदेश)',
+      voters: 3180,
+      villages: ['डोंगरगांव', 'डोंगरगांव खुर्द'],
+    },
+  });
+  assert.equal(dongargaonDataset.roll.name, 'डोंगरगांव');
+  assert.notEqual(
+    dongargaonDataset.camp.candidates[0].name,
+    'राकेश लोधी',
+    'Dongargaon must have its own distinct candidates, not Sooraj Pura Rakesh Lodhi'
+  );
+
+  // 5. Searching "Ganesh" or "गणेश" in Dongargaon and Mahodiya must return matching families (> 0 families)
+  const dongargaonFamilies = buildFamilySummaries(
+    dongargaonDataset,
+    new Map(),
+    new Set(),
+    new Map(),
+    new Map(),
+    new Map()
+  );
+  const ganeshInDongargaon = filterAndSortFamilies(dongargaonFamilies, {
+    query: 'Ganesh',
+    sortBy: 'size_desc',
+  });
+  assert.equal(
+    ganeshInDongargaon.length > 0 &&
+      ganeshInDongargaon.length < dongargaonFamilies.length,
+    true,
+    'Searching "Ganesh" in Dongargaon must return matching families'
+  );
+});
+
 
 

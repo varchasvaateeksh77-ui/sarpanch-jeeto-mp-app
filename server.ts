@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import zlib from 'zlib';
 import { createServer as createViteServer } from 'vite';
+import { GoogleGenAI, Type } from '@google/genai';
 import {
   buildMpGpPublicApiBundle,
   generateMpPanchayatDataset,
@@ -15,6 +16,21 @@ import {
   AC149_BERASIA_OFFICIAL_ROLL_PARTS,
   buildOfficialRollDatasetForSelectedParts,
 } from './src/utils/eciOfficialRollRegistry';
+import {
+  BERASIA_AC149_BOOTH_BY_PART,
+  BERASIA_AC149_BOOTH_INDEX,
+  BERASIA_AC149_SUMMARY,
+  ExtractedRealBoothPart,
+  ExtractedRealVoter,
+  findBerasiaPartsForGp,
+  getAllRealExtractedPartNumbers,
+  getRealExtractedPart,
+  registerRealExtractedBoothPart,
+} from './src/utils/berasiaRealData';
+import {
+  extractJpegStreamsFromEciPdfBytes,
+  parseEciRollFileName,
+} from './src/utils/eciPdfExtractor';
 import { matchesSearchQuery } from './src/utils/hindiSearch';
 import {
   runAutomatedVerificationChecks,
@@ -48,12 +64,73 @@ const PORT = 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const VERIFIED_DIR = path.join(DATA_DIR, 'verified_panchayats');
 const VERIFIED_MANIFEST_FILE = path.join(VERIFIED_DIR, 'manifest.json');
-const STATE_FILE = path.join(DATA_DIR, 'live_campaign_state_v2.json');
+const STATE_FILE = path.join(DATA_DIR, 'live_campaign_state_v3_berasia.json');
+const BERASIA_REAL_PARTS_DIR = path.join(
+  __dirname,
+  'public',
+  'demo',
+  'berasia_real_parts'
+);
 const PLACES_FILE = path.join(__dirname, 'public', 'demo', 'places.json');
 const PLANS_FILE = path.join(__dirname, 'public', 'demo', 'plans.json');
 
+// Load any additional extracted real Berasia parts stored on disk (e.g. from /api/eci/ingest-pdf)
+function hydrateDiskExtractedBerasiaParts() {
+  try {
+    if (!fs.existsSync(BERASIA_REAL_PARTS_DIR)) return;
+    const files = fs
+      .readdirSync(BERASIA_REAL_PARTS_DIR)
+      .filter((f) => /^part_\d+\.json$/i.test(f));
+    for (const f of files) {
+      try {
+        const parsed = JSON.parse(
+          fs.readFileSync(path.join(BERASIA_REAL_PARTS_DIR, f), 'utf-8')
+        ) as ExtractedRealBoothPart;
+        if (parsed && Number.isFinite(Number(parsed.partNumber))) {
+          registerRealExtractedBoothPart(parsed);
+        }
+      } catch {
+        // Ignore corrupt part file
+      }
+    }
+  } catch {
+    // Ignore dir scan error
+  }
+}
+hydrateDiskExtractedBerasiaParts();
+
 const inMemoryVerifiedCache = new Map<string, PhuleraDataset>();
 let cachedLiveEciDistricts: any[] | null = null;
+
+const BLOCK_TO_AC_HINT_SERVER: Record<string, { acNumber?: number; match: string }> = {
+  berasia: { acNumber: 149, match: 'BERASIA' },
+  phanda: { acNumber: 155, match: 'HUZUR' },
+  huzur: { acNumber: 155, match: 'HUZUR' },
+  sehore: { acNumber: 159, match: 'SEHORE' },
+  ashta: { acNumber: 157, match: 'ASHTA' },
+  budhni: { acNumber: 156, match: 'BUDHNI' },
+  nasrullaganj: { acNumber: 156, match: 'BUDHNI' },
+  ichhawar: { acNumber: 158, match: 'ICHHAWAR' },
+  sanwer: { acNumber: 211, match: 'SANWER' },
+  mhow: { acNumber: 209, match: 'AMBEDKAR NAGAR' },
+  depalpur: { acNumber: 203, match: 'DEPALPUR' },
+  ghatiya: { acNumber: 215, match: 'GHATIYA' },
+  tarana: { acNumber: 214, match: 'TARANA' },
+  mahidpur: { acNumber: 213, match: 'MAHIDPUR' },
+  badnagar: { acNumber: 218, match: 'BADNAGAR' },
+  khachrod: { acNumber: 212, match: 'NAGDA' },
+  goharganj: { acNumber: 141, match: 'BHOJPUR' },
+  obedullaganj: { acNumber: 141, match: 'BHOJPUR' },
+  sanchi: { acNumber: 142, match: 'SANCHI' },
+  silwani: { acNumber: 143, match: 'SILWANI' },
+  udaipura: { acNumber: 140, match: 'UDAIPURA' },
+  gyaraspur: { acNumber: 144, match: 'VIDISHA' },
+  vidisha: { acNumber: 144, match: 'VIDISHA' },
+  basoda: { acNumber: 145, match: 'BASODA' },
+  kurwai: { acNumber: 146, match: 'KURWAI' },
+  sironj: { acNumber: 147, match: 'SIRONJ' },
+  lateri: { acNumber: 147, match: 'SIRONJ' },
+};
 
 function getLiveEciBoothsForDistrict(
   districtLabel: string,
@@ -79,6 +156,7 @@ function getLiveEciBoothsForDistrict(
 
     const cleanHi = districtLabel.replace(/\(.*\)/g, '').trim();
     const slugDist = (gpId.split('/')[0] || '').toLowerCase();
+    const slugBlock = (gpId.split('/')[1] || '').toLowerCase();
     const matchedDist =
       districts.find(
         (d) =>
@@ -89,6 +167,31 @@ function getLiveEciBoothsForDistrict(
       ) || districts[0];
 
     if (!matchedDist || !Array.isArray(matchedDist.acs)) return [];
+    const blockHint = BLOCK_TO_AC_HINT_SERVER[slugBlock];
+    const preferredAc =
+      matchedDist.acs.find(
+        (ac: any) =>
+          (blockHint?.acNumber &&
+            Number(ac.acNumber) === Number(blockHint.acNumber)) ||
+          (blockHint?.match &&
+            String(ac.acName || '')
+              .toUpperCase()
+              .includes(blockHint.match)) ||
+          (slugBlock.length >= 3 &&
+            String(ac.acName || '')
+              .toLowerCase()
+              .includes(slugBlock.slice(0, 4)))
+      ) || matchedDist.acs[0];
+
+    const orderedAcs = preferredAc
+      ? [
+          preferredAc,
+          ...matchedDist.acs.filter(
+            (a: any) => Number(a.acNumber) !== Number(preferredAc.acNumber)
+          ),
+        ]
+      : matchedDist.acs;
+
     const out: Array<{
       id: number;
       no: number;
@@ -96,7 +199,7 @@ function getLiveEciBoothsForDistrict(
       acName: string;
       acNumber: number;
     }> = [];
-    for (const ac of matchedDist.acs) {
+    for (const ac of orderedAcs) {
       for (const p of (ac.parts || []).slice(0, 15)) {
         out.push({
           id: p.id,
@@ -117,6 +220,13 @@ function enrichWithLiveEciBooths(
   dataset: PhuleraDataset,
   gpInfo: MpGpLookupInfo
 ): PhuleraDataset {
+  const isSoorajPuraCluster =
+    gpInfo.id.includes('sooraj-pura') ||
+    gpInfo.id.includes('umariya') ||
+    gpInfo.id.includes('sindhouda');
+  if (isSoorajPuraCluster) {
+    return dataset;
+  }
   const eciBooths = getLiveEciBoothsForDistrict(gpInfo.district, gpInfo.id);
   if (eciBooths.length > 0 && dataset?.roll?.booth_names) {
     const keys = Object.keys(dataset.roll.booth_names);
@@ -134,6 +244,19 @@ function enrichWithLiveEciBooths(
 }
 
 function loadVerifiedOrGeneratedDataset(gpInfo: MpGpLookupInfo): PhuleraDataset {
+  // Always serve live 100% real extracted Berasia parts directly (never stale pre-OCR gz caches)
+  if (
+    gpInfo.id.startsWith('bhopal/berasia/') &&
+    findBerasiaPartsForGp(gpInfo.id, gpInfo.name).every((pNo) =>
+      Boolean(getRealExtractedPart(pNo))
+    )
+  ) {
+    return buildOfficialRollDatasetForSelectedParts({
+      gp: gpInfo,
+      acNumber: 149,
+    });
+  }
+
   const slug = gpInfo.id.replace(/\//g, '__');
   const cached = inMemoryVerifiedCache.get(slug);
   if (cached) {
@@ -281,14 +404,28 @@ interface PersistedMultiPanchayatStore {
 }
 
 function lookupGpInPlaces(gpId: string): MpGpLookupInfo {
-  const fallbackName = gpId.split('/').pop() || 'महौदिया';
+  if (gpId === 'bhopal/berasia/sooraj-pura') {
+    const realTotal = [1, 2, 3, 4].reduce(
+      (sum, p) => sum + (getRealExtractedPart(p)?.summary.total || 0),
+      0
+    );
+    return {
+      id: 'bhopal/berasia/sooraj-pura',
+      name: 'सूरज पुरा',
+      tehsil: 'बैरसिया जनपद (AC #149)',
+      district: 'भोपाल (मध्य प्रदेश)',
+      voters: realTotal || 3500,
+      villages: ['सूरजपुरा', 'बाबूखेड़ी', 'उमरिया', 'सिंधौड़ा'],
+    };
+  }
+  const fallbackName = gpId.split('/').pop() || 'सूरज पुरा';
   let result: MpGpLookupInfo = {
     id: gpId,
-    name: fallbackName === 'mahodiya' ? 'महौदिया' : fallbackName,
-    tehsil: 'सीहोर जनपद',
-    district: 'सीहोर (मध्य प्रदेश)',
-    voters: 3640,
-    villages: ['महौदिया', 'सिरपड़ी', 'बड़ियाखेड़ी'],
+    name: fallbackName === 'sooraj-pura' ? 'सूरज पुरा' : fallbackName,
+    tehsil: 'बैरसिया जनपद (AC #149)',
+    district: 'भोपाल (मध्य प्रदेश)',
+    voters: 3500,
+    villages: ['सूरजपुरा', 'बाबूखेड़ी', 'उमरिया', 'सिंधौड़ा'],
   };
 
   try {
@@ -391,7 +528,7 @@ function loadOrInitStore(): PersistedMultiPanchayatStore {
     // Re-init below
   }
 
-  const defaultGp = lookupGpInPlaces('sehore/sehore/mahodiya');
+  const defaultGp = lookupGpInPlaces('bhopal/berasia/sooraj-pura');
   const initialState = createInitialStateForPanchayat(defaultGp);
   const store: PersistedMultiPanchayatStore = {
     schemaVersion: 2,
@@ -475,6 +612,334 @@ async function startServer() {
   // #11 Spoofed IP Header Guard: Do not blindly trust client-supplied X-Forwarded-For chains
   app.set('trust proxy', false);
   app.disable('x-powered-by');
+
+  // Dedicated high-limit route for real ECI PDF Upload -> Gemini Vision OCR (accepts base64 PDFs up to 25MB)
+  app.post(
+    '/api/eci/ingest-pdf',
+    express.json({ limit: '25mb' }),
+    async (req, res) => {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization'
+      );
+      res.setHeader(
+        'Cache-Control',
+        'no-store, no-cache, must-revalidate, private'
+      );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+
+      const ipCheck = resolveTrustedClientIp(
+        req.socket?.remoteAddress,
+        req.headers
+      );
+      if (ipCheck.spoofAttemptDetected) {
+        res.status(400).json({ ok: false, error: ipCheck.reason });
+        return;
+      }
+      const rateCheck = checkRapidResetAndRateLimit(ipCheck.ip);
+      if (!rateCheck.allowed) {
+        res.status(429).json({ ok: false, error: rateCheck.reason });
+        return;
+      }
+      res.on('close', () => {
+        releaseInFlightStream(ipCheck.ip);
+      });
+
+      const { fileName = 'eci_roll.pdf', pdfBase64 = '', partNumberOverride } =
+        req.body || {};
+
+      if (typeof pdfBase64 !== 'string' || pdfBase64.length < 100) {
+        res.status(400).json({
+          ok: false,
+          error: 'वैध ECI PDF फ़ाइल (base64) अपलोड करें।',
+        });
+        return;
+      }
+
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        res.status(503).json({
+          ok: false,
+          error:
+            'सर्वर पर GEMINI_API_KEY कॉन्फ़िगर नहीं है — OCR उपलब्ध नहीं है।',
+        });
+        return;
+      }
+
+      try {
+        const cleanB64 = pdfBase64.replace(
+          /^data:application\/pdf;base64,/i,
+          ''
+        );
+        const pdfBuf = Buffer.from(cleanB64, 'base64');
+        if (pdfBuf.subarray(0, 5).toString('ascii') !== '%PDF-') {
+          res.status(400).json({
+            ok: false,
+            error: 'अपलोड की गई फ़ाइल मान्य PDF (%PDF-) नहीं है।',
+          });
+          return;
+        }
+
+        const parsedName = parseEciRollFileName(String(fileName));
+        const acNumber = Number(parsedName.acNumber || 149);
+        const partNumber = Number(
+          partNumberOverride || parsedName.partNumber || 0
+        );
+        if (!partNumber || partNumber < 1 || partNumber > 500) {
+          res.status(400).json({
+            ok: false,
+            error:
+              'PDF फ़ाइल के नाम से भाग संख्या (Part Number) पहचान में नहीं आई। कृपया आधिकारिक ECI PDF नाम (जैसे ...-S12-149-...-HIN-36-WI.pdf) या भाग संख्या दें।',
+          });
+          return;
+        }
+
+        const extracted = extractJpegStreamsFromEciPdfBytes(
+          new Uint8Array(pdfBuf),
+          140
+        );
+        const gridPages = extracted.materializedPages
+          .filter((p) => p.pageNumber >= 3 && p.pageNumber < extracted.totalPages)
+          .map((p) => ({
+            pageNumber: p.pageNumber,
+            b64: p.jpegDataUrl.replace(/^data:image\/jpeg;base64,/, ''),
+          }));
+
+        if (gridPages.length === 0) {
+          res.status(400).json({
+            ok: false,
+            error:
+              'इस PDF में ECI वोटर कार्ड ग्रिड (JPEG पेज) नहीं मिले। कृपया आधिकारिक ECI मतदाता सूची PDF अपलोड करें।',
+          });
+          return;
+        }
+
+        const ai = new GoogleGenAI({
+          apiKey,
+          httpOptions: {
+            headers: {
+              'User-Agent': 'aistudio-build',
+            },
+          },
+        });
+
+        const normalizeRel = (raw: string): 'पिता' | 'पति' | 'माता' | 'अन्य' => {
+          const s = (raw || '').trim();
+          if (s.includes('पति')) return 'पति';
+          if (s.includes('माता')) return 'माता';
+          if (s.includes('पिता')) return 'पिता';
+          return 'अन्य';
+        };
+        const normalizeGen = (raw: string): 'm' | 'f' | 'o' => {
+          const s = (raw || '').trim().toLowerCase();
+          if (s === 'f' || s.includes('महिला') || s.includes('fem')) return 'f';
+          if (s === 'm' || s.includes('पुरुष') || s.includes('male')) return 'm';
+          return 'o';
+        };
+
+        const BATCH_SIZE = 4;
+        const batches: { pageNumber: number; b64: string }[][] = [];
+        for (let i = 0; i < gridPages.length; i += BATCH_SIZE) {
+          batches.push(gridPages.slice(i, i + BATCH_SIZE));
+        }
+
+        const batchResults: {
+          sectionHeader: string;
+          voters: ExtractedRealVoter[];
+        }[] = new Array(batches.length);
+
+        const extractBatch = async (
+          pages: { pageNumber: number; b64: string }[]
+        ) => {
+          let lastErr: unknown;
+          for (let attempt = 1; attempt <= 4; attempt++) {
+            try {
+              const ocrRes = await ai.models.generateContent({
+                model: 'gemini-3.5-flash-lite',
+                contents: {
+                  parts: [
+                    ...pages.map((p) => ({
+                      inlineData: { mimeType: 'image/jpeg', data: p.b64 },
+                    })),
+                    {
+                      text: 'Extract EVERY voter card from ALL attached Hindi ECI electoral roll grid pages (each page has 3 columns x 10 rows = up to 30 cards, left-to-right, top-to-bottom). Keep Hindi Devanagari names exactly as printed. Map पुरुष->m, महिला->f, अन्य->o. Keep EPIC ID uppercase with no spaces. Set deleted=true only if stamped DELETED/विलोपित. Ignore summary/blank pages.',
+                    },
+                  ],
+                },
+                config: {
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      sectionHeader: { type: Type.STRING },
+                      voters: {
+                        type: Type.ARRAY,
+                        items: {
+                          type: Type.OBJECT,
+                          properties: {
+                            sr: { type: Type.INTEGER },
+                            epic: { type: Type.STRING },
+                            name: { type: Type.STRING },
+                            relType: { type: Type.STRING },
+                            relName: { type: Type.STRING },
+                            house: { type: Type.STRING },
+                            age: { type: Type.INTEGER },
+                            gender: { type: Type.STRING },
+                            deleted: { type: Type.BOOLEAN },
+                          },
+                          required: [
+                            'sr',
+                            'epic',
+                            'name',
+                            'relType',
+                            'relName',
+                            'house',
+                            'age',
+                            'gender',
+                            'deleted',
+                          ],
+                        },
+                      },
+                    },
+                    required: ['sectionHeader', 'voters'],
+                  },
+                },
+              });
+
+              const parsed = JSON.parse((ocrRes.text ?? '{}').trim());
+              const sectionHeader = String(parsed.sectionHeader || '').trim();
+              const voters: ExtractedRealVoter[] = (
+                Array.isArray(parsed.voters) ? parsed.voters : []
+              )
+                .filter((v: any) => v && String(v.name || '').trim().length > 0)
+                .map((v: any) => ({
+                  sr: Number(v.sr) || 0,
+                  epic: String(v.epic || '')
+                    .replace(/\s+/g, '')
+                    .toUpperCase(),
+                  name: String(v.name || '').trim(),
+                  relType: normalizeRel(String(v.relType || 'पिता')),
+                  relName: String(v.relName || '').trim(),
+                  house: String(v.house || '0').trim(),
+                  age: Number(v.age) || 18,
+                  gender: normalizeGen(String(v.gender || 'm')),
+                  sectionName: sectionHeader,
+                  deleted: Boolean(v.deleted),
+                }));
+              return { sectionHeader, voters };
+            } catch (err) {
+              lastErr = err;
+              const msg = err instanceof Error ? err.message : String(err);
+              const m = msg.match(/retry in\s+(\d+(?:\.\d+)?)s/i);
+              const waitMs = m ? Math.ceil(Number(m[1]) * 1000) + 1200 : 4500;
+              await new Promise((r) => setTimeout(r, waitMs));
+            }
+          }
+          throw lastErr;
+        };
+
+        let nextIdx = 0;
+        const worker = async () => {
+          while (nextIdx < batches.length) {
+            const idx = nextIdx++;
+            batchResults[idx] = await extractBatch(batches[idx]);
+          }
+        };
+        await Promise.all([worker(), worker(), worker()]);
+
+        const directoryEntry =
+          acNumber === 149 ? BERASIA_AC149_BOOTH_BY_PART.get(partNumber) : undefined;
+        const partNameEn = directoryEntry?.partNameEn || `PART ${partNumber}`;
+        const partNameHi =
+          directoryEntry?.partNameHi ||
+          batchResults.find((b) => b?.sectionHeader)?.sectionHeader ||
+          partNameEn;
+
+        const allRaw: ExtractedRealVoter[] = [];
+        const sectionsSet = new Set<string>();
+        let lastSection = partNameHi;
+        for (const br of batchResults) {
+          if (!br) continue;
+          if (br.sectionHeader) {
+            lastSection = br.sectionHeader;
+            sectionsSet.add(br.sectionHeader);
+          }
+          for (const v of br.voters) {
+            allRaw.push({
+              ...v,
+              sectionName: v.sectionName || lastSection,
+            });
+          }
+        }
+
+        const seen = new Set<string>();
+        const voters: ExtractedRealVoter[] = [];
+        for (const v of allRaw) {
+          const key = v.sr > 0 ? `sr:${v.sr}` : `epic:${v.epic}:${v.name}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          voters.push(v);
+        }
+        voters.sort((a, b) => (a.sr || 999999) - (b.sr || 999999));
+
+        const active = voters.filter((v) => !v.deleted);
+        const male = active.filter((v) => v.gender === 'm').length;
+        const female = active.filter((v) => v.gender === 'f').length;
+        const other = active.filter((v) => v.gender === 'o').length;
+
+        const partDoc: ExtractedRealBoothPart = {
+          stateCd: 'S12',
+          districtCd: 'S1234',
+          districtNameHi: 'भोपाल',
+          acNumber,
+          acNameHi: acNumber === 149 ? 'बैरसिया' : `वि.स. #${acNumber}`,
+          partNumber,
+          partNameEn,
+          partNameHi,
+          pollingStationBuildingHi:
+            directoryEntry?.pollingStationBuildingHi || partNameHi,
+          blockHi: 'बैरसिया',
+          sourcePdf: path.basename(String(fileName)),
+          extractedAt: new Date().toISOString(),
+          totalPages: extracted.totalPages,
+          sections: Array.from(sectionsSet),
+          summary: {
+            male,
+            female,
+            other,
+            total: active.length,
+            deletedCount: voters.length - active.length,
+          },
+          voters,
+        };
+
+        if (acNumber === 149) {
+          fs.mkdirSync(BERASIA_REAL_PARTS_DIR, { recursive: true });
+          const outPath = path.join(
+            BERASIA_REAL_PARTS_DIR,
+            `part_${String(partNumber).padStart(3, '0')}.json`
+          );
+          fs.writeFileSync(outPath, JSON.stringify(partDoc));
+          registerRealExtractedBoothPart(partDoc);
+        }
+
+        res.json({
+          ok: true,
+          part: partDoc,
+          extractedPartNumbers: getAllRealExtractedPartNumbers(),
+        });
+      } catch (err: any) {
+        res.status(500).json({
+          ok: false,
+          error:
+            err?.message || 'PDF OCR निकालने में त्रुटि हुई। कृपया पुनः प्रयास करें।',
+        });
+      }
+    }
+  );
+
   app.use(express.json({ limit: '512kb' }));
 
   // 20-Point Pen-Test Security Shield Middleware (enforces #1, #3, #5, #8, #9, #10, #11, #16, #17, #18 on all /api/* routes)
@@ -666,7 +1131,7 @@ async function startServer() {
     let feedEvent: LiveFeedEvent | undefined;
 
     if (type === 'switch_panchayat') {
-      const targetId = String(body.id || 'sehore/sehore/mahodiya');
+      const targetId = String(body.id || 'bhopal/berasia/sooraj-pura');
       const lookedUp = lookupGpInPlaces(targetId);
       const gpInfo: MpGpLookupInfo = {
         id: targetId,
@@ -1022,7 +1487,7 @@ async function startServer() {
   // 4. Live Madhya Pradesh Public APIs (/api/public/summary, /api/public/ward, /api/public/families, /api/results/card, /api/plans)
   app.get('/api/public/summary', (req, res) => {
     const gpId = String(
-      req.query.id || store.activePanchayatId || 'sehore/sehore/mahodiya'
+      req.query.id || store.activePanchayatId || 'bhopal/berasia/sooraj-pura'
     );
     const gpInfo = lookupGpInPlaces(gpId);
     const bundle = buildMpGpPublicApiBundle(gpInfo);
@@ -1034,7 +1499,7 @@ async function startServer() {
 
   app.get('/api/public/ward', (req, res) => {
     const gpId = String(
-      req.query.id || store.activePanchayatId || 'sehore/sehore/mahodiya'
+      req.query.id || store.activePanchayatId || 'bhopal/berasia/sooraj-pura'
     );
     const wardNum = Number(req.query.ward || 1);
     const gpInfo = lookupGpInPlaces(gpId);
@@ -1071,7 +1536,7 @@ async function startServer() {
 
   app.get('/api/public/families', (req, res) => {
     const gpId = String(
-      req.query.id || store.activePanchayatId || 'sehore/sehore/mahodiya'
+      req.query.id || store.activePanchayatId || 'bhopal/berasia/sooraj-pura'
     );
     const rawQ = String(req.query.q || '').trim();
     const redosCheck = validateSafeRegexInput(rawQ, 128);
@@ -1151,7 +1616,7 @@ async function startServer() {
   // 4b. Karpathy 3-Stage LLM Council Audit Endpoint (/api/llm-council/audit)
   app.get('/api/llm-council/audit', (req, res) => {
     const gpId = String(
-      req.query.gp || store.activePanchayatId || 'sehore/sehore/mahodiya'
+      req.query.gp || store.activePanchayatId || 'bhopal/berasia/sooraj-pura'
     );
     const q = req.query.q ? String(req.query.q) : undefined;
     const gpInfo = lookupGpInPlaces(gpId);
@@ -1484,27 +1949,86 @@ async function startServer() {
     }
   });
 
+  // 4d-bis. Berasia AC #149 Real 312-Booth Directory & Extracted Parts API
+  app.get('/api/berasia/booths', (req, res) => {
+    const includeExtraParts = String(req.query.includeExtra || '') === '1';
+    const extractedPartNumbers = getAllRealExtractedPartNumbers();
+    const extraParts = includeExtraParts
+      ? extractedPartNumbers
+          .filter((n) => n > 4)
+          .map((n) => getRealExtractedPart(n))
+          .filter(Boolean)
+      : [];
+    res.json({
+      ok: true,
+      summary: {
+        ...BERASIA_AC149_SUMMARY,
+        realExtractedPartsCount: extractedPartNumbers.length,
+        realExtractedVotersCount: extractedPartNumbers.reduce(
+          (sum, n) => sum + (getRealExtractedPart(n)?.summary.total || 0),
+          0
+        ),
+      },
+      extractedPartNumbers,
+      parts: BERASIA_AC149_BOOTH_INDEX,
+      extraParts,
+    });
+  });
+
   // 4e. Post-Selection Gram Panchayat Official ECI Portal CAPTCHA Flow -> Saves to Client LocalStorage
   function decorateBoothPart(acNumber: number, p: any) {
-    const spec =
-      Number(acNumber) === 149
-        ? AC149_BERASIA_OFFICIAL_ROLL_PARTS[Number(p.no)]
-        : undefined;
+    const pNo = Number(p.no);
+    const isBerasia = Number(acNumber) === 149;
+    const realPart = isBerasia ? getRealExtractedPart(pNo) : undefined;
+    const berasiaMeta = isBerasia
+      ? BERASIA_AC149_BOOTH_BY_PART.get(pNo)
+      : undefined;
+    const spec = isBerasia
+      ? AC149_BERASIA_OFFICIAL_ROLL_PARTS[pNo]
+      : undefined;
+
+    const totalVoters =
+      realPart?.summary.total ??
+      berasiaMeta?.electorCount ??
+      spec?.totalVoters ??
+      null;
+    const maleVoters =
+      realPart?.summary.male ??
+      berasiaMeta?.maleVoters ??
+      spec?.maleVoters ??
+      null;
+    const femaleVoters =
+      realPart?.summary.female ??
+      berasiaMeta?.femaleVoters ??
+      spec?.femaleVoters ??
+      null;
+
     return {
-      partId: p.id,
-      partNumber: Number(p.no),
-      partName: spec
+      partId: berasiaMeta?.partId || p.id,
+      partNumber: pNo,
+      partName: realPart?.partNameHi
+        ? `${p.name} (${realPart.partNameHi})`
+        : spec
         ? `${p.name} (${spec.partNameHi})`
-        : String(p.name || `बूथ #${p.no}`),
-      partNameHi: spec?.partNameHi || '',
-      pollingStationBuildingHi: spec?.pollingStationBuildingHi || '',
-      sectionsHi: spec
+        : String(p.name || berasiaMeta?.partNameEn || `बूथ #${pNo}`),
+      partNameHi: realPart?.partNameHi || berasiaMeta?.partNameHi || spec?.partNameHi || '',
+      pollingStationBuildingHi:
+        realPart?.pollingStationBuildingHi ||
+        berasiaMeta?.pollingStationBuildingHi ||
+        spec?.pollingStationBuildingHi ||
+        '',
+      sectionsHi: realPart?.sections?.length
+        ? realPart.sections.join(', ')
+        : spec
         ? spec.sections.map((s) => `${s.no}-${s.nameHi}`).join(', ')
         : '',
-      votersCount: spec?.totalVoters || null,
-      maleVoters: spec?.maleVoters || null,
-      femaleVoters: spec?.femaleVoters || null,
-      officialPdfUrl: spec?.localPdfUrl || null,
+      votersCount: totalVoters,
+      maleVoters,
+      femaleVoters,
+      hasRealExtractedRoll: Boolean(realPart),
+      officialPdfUrl:
+        spec?.localPdfUrl ||
+        (realPart?.sourcePdf ? `/assets/aistudio/${realPart.sourcePdf}` : null),
     };
   }
 
@@ -1540,22 +2064,40 @@ async function startServer() {
       parts: [{ id: 300229, no: 1, name: 'SOORAJ PURA' }],
     };
 
-    let matchedAc =
-      acs.find((ac: any) =>
-        String(ac.acName || '')
-          .toLowerCase()
-          .includes(slugBlock.slice(0, 4))
-      ) || firstAc;
+    const blockHint = BLOCK_TO_AC_HINT_SERVER[slugBlock];
+    const explicitBlockAc = acs.find(
+      (ac: any) =>
+        (blockHint?.acNumber &&
+          Number(ac.acNumber) === Number(blockHint.acNumber)) ||
+        (blockHint?.match &&
+          String(ac.acName || '')
+            .toUpperCase()
+            .includes(blockHint.match)) ||
+        (slugBlock.length >= 3 &&
+          String(ac.acName || '')
+            .toLowerCase()
+            .includes(slugBlock.slice(0, 4)))
+    );
+    let matchedAc = explicitBlockAc || firstAc;
+
     let matchedPart = (matchedAc.parts || [])[0] || {
       id: 300229,
       no: 1,
       name: gpName || 'SOORAJ PURA',
     };
 
-    // Search across ACs in the district for a booth matching the GP slug or name
+    // If the Janpad explicitly maps to an AC (e.g. sehore -> AC 159 Sehore, berasia -> AC 149 Berasia), stay inside that AC; otherwise search across district ACs
     const prefix = slugGp.replace(/-/g, ' ').slice(0, 5);
     const prefixCompact = slugGp.replace(/[^a-z]/g, '').slice(0, 5);
-    outerSearch: for (const ac of acs) {
+    const orderedAcs = explicitBlockAc
+      ? [matchedAc]
+      : [
+          matchedAc,
+          ...acs.filter(
+            (a: any) => Number(a.acNumber) !== Number(matchedAc.acNumber)
+          ),
+        ];
+    outerSearch: for (const ac of orderedAcs) {
       for (const p of ac.parts || []) {
         const pLower = String(p.name || '').toLowerCase();
         const pCompact = pLower.replace(/[^a-z]/g, '');
@@ -1576,22 +2118,20 @@ async function startServer() {
       decorateBoothPart(acNum, p)
     );
 
-    const allDistrictAcs = acs.map((ac: any) => ({
-      acNumber: Number(ac.acNumber),
-      acName: String(ac.acName || ''),
-      acNameHi: String(ac.acNameHi || ac.acName || ''),
-      totalParts: Array.isArray(ac.parts) ? ac.parts.length : 0,
-    }));
+    const allDistrictAcs = acs.map((ac: any) => {
+      const count = Array.isArray(ac.parts) ? ac.parts.length : 0;
+      return {
+        acNumber: Number(ac.acNumber),
+        acName: String(ac.acName || ''),
+        acNameHi: String(ac.acNameHi || ac.acName || ''),
+        totalParts: count,
+        boothCount: count,
+      };
+    });
 
     let defaultSelectedPartNumbers = [Number(matchedPart.no) || 1];
     if (acNum === 149) {
-      if (slugGp.includes('sooraj') || gpName.includes('सूरज')) {
-        defaultSelectedPartNumbers = [1, 2, 3, 4];
-      } else if (slugGp.includes('umariya') || gpName.includes('उमरिया')) {
-        defaultSelectedPartNumbers = [2];
-      } else if (slugGp.includes('sindhouda') || gpName.includes('सिंधौड़ा')) {
-        defaultSelectedPartNumbers = [3, 4];
-      }
+      defaultSelectedPartNumbers = findBerasiaPartsForGp(gpId, gpName);
     }
 
     return {
@@ -1636,6 +2176,7 @@ async function startServer() {
       acName: ac.acName,
       acNameHi: ac.acNameHi || ac.acName,
       totalParts: candidateBooths.length,
+      boothCount: candidateBooths.length,
       candidateBooths,
     });
   });
@@ -1658,9 +2199,9 @@ async function startServer() {
   }
 
   app.get('/api/eci/gp-portal-init', async (req, res) => {
-    const gpId = String(req.query.gpId || 'sehore/sehore/mahodiya');
-    const gpName = String(req.query.name || 'महौदिया');
-    const district = String(req.query.district || 'सीहोर (मध्य प्रदेश)');
+    const gpId = String(req.query.gpId || 'bhopal/berasia/sooraj-pura');
+    const gpName = String(req.query.name || 'सूरज पुरा (बैरसिया AC #149)');
+    const district = String(req.query.district || 'भोपाल (मध्य प्रदेश)');
 
     const gpMatch = matchGpToEciBooth(gpId, gpName, district);
     try {
@@ -1704,15 +2245,15 @@ async function startServer() {
     const gpInfo: MpGpLookupInfo = gp?.id
       ? {
           id: String(gp.id),
-          name: String(gp.name || 'महौदिया'),
-          tehsil: String(gp.tehsil || 'जनपद पंचायत'),
-          district: String(gp.district || 'मध्य प्रदेश'),
-          voters: Number(gp.voters) || 3640,
+          name: String(gp.name || 'सूरज पुरा (बैरसिया AC #149)'),
+          tehsil: String(gp.tehsil || 'बैरसिया जनपद'),
+          district: String(gp.district || 'भोपाल (मध्य प्रदेश)'),
+          voters: Number(gp.voters) || 3500,
           villages: Array.isArray(gp.villages)
             ? gp.villages
-            : [String(gp.name || 'महौदिया')],
+            : [String(gp.name || 'सूरज पुरा')],
         }
-      : lookupGpInPlaces('sehore/sehore/mahodiya');
+      : lookupGpInPlaces('bhopal/berasia/sooraj-pura');
 
     const matched = eciTarget?.districtCd
       ? eciTarget
@@ -1793,9 +2334,14 @@ async function startServer() {
         selectedParts: normalizedSelectedParts,
       });
 
+      const isSoorajPuraCluster =
+        gpInfo.id.includes('sooraj-pura') ||
+        gpInfo.id.includes('umariya') ||
+        gpInfo.id.includes('sindhouda');
+
       const selectedBoothReceipts = normalizedSelectedParts.map((sp) => {
         const spec =
-          Number(matched.acNumber) === 149
+          Number(matched.acNumber) === 149 && isSoorajPuraCluster
             ? AC149_BERASIA_OFFICIAL_ROLL_PARTS[sp.partNumber]
             : undefined;
         return {
@@ -1812,6 +2358,8 @@ async function startServer() {
       });
 
       const officialPortalReceipt = {
+        gpId: gpInfo.id,
+        gpName: gpInfo.name,
         portal:
           'https://gateway-voters.eci.gov.in/api/v1/printing-publish/generate-published-eroll',
         vpdDownloadUrl: `https://gateway-vpd.eci.gov.in/api/v1/ext-printing-publish/get-published-file?fileId=${officialFileId}`,

@@ -10,6 +10,7 @@ import {
   GitBranch,
   Home,
   ListChecks,
+  LogIn,
   MessageCircle,
   Mic,
   Play,
@@ -63,6 +64,9 @@ interface HomeDashboardProps {
   onOpenVideoWalkthrough: () => void;
   onInstallApp?: () => void;
   onToast?: (msg: string) => void;
+  authUserEmail?: string | null;
+  authDisplayName?: string | null;
+  onOpenLogin?: () => void;
 }
 
 export const HomeDashboard: React.FC<HomeDashboardProps> = ({
@@ -91,6 +95,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onOpenVideoWalkthrough,
   onInstallApp,
   onToast,
+  authUserEmail,
+  authDisplayName,
+  onOpenLogin,
 }) => {
   const [showInstallBanner, setShowInstallBanner] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -281,8 +288,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
+            <a
+              href="/releases/SarpanchJeeto-MP-v1.0.apk"
+              download="SarpanchJeeto-MP-v1.0.apk"
               onClick={() => {
                 if (onInstallApp) onInstallApp();
                 setShowInstallBanner(false);
@@ -290,7 +298,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               className="px-4 py-1.5 rounded-full bg-[#1D4ED8] text-white text-xs font-bold hover:bg-blue-800 transition-colors cursor-pointer whitespace-nowrap"
             >
               इंस्टॉल
-            </button>
+            </a>
             <button
               type="button"
               aria-label="बैनर बंद करें"
@@ -337,16 +345,47 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenLogin && (
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="flex flex-col items-center gap-1 group cursor-pointer"
+                aria-label={
+                  authUserEmail
+                    ? `Google खाता (${authDisplayName || authUserEmail})`
+                    : 'Google लॉगिन करें'
+                }
+              >
+                <span
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
+                    authUserEmail
+                      ? 'bg-emerald-400/25 border border-emerald-200/70 group-hover:bg-emerald-400/35'
+                      : 'bg-white/15 group-hover:bg-white/25'
+                  }`}
+                >
+                  {authUserEmail ? (
+                    <span className="text-xs font-extrabold text-white">
+                      {(authDisplayName || authUserEmail).slice(0, 1).toUpperCase()}
+                    </span>
+                  ) : (
+                    <LogIn className="w-4 h-4 text-white" />
+                  )}
+                </span>
+                <span className="text-[10px] text-blue-100 font-medium whitespace-nowrap">
+                  {authUserEmail ? 'खाता ✓' : 'लॉगिन'}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onShareWhatsApp}
               className="flex flex-col items-center gap-1 group cursor-pointer"
             >
-              <span className="w-10 h-10 rounded-full bg-white/15 group-hover:bg-white/25 flex items-center justify-center transition-colors">
-                <MessageCircle className="w-5 h-5 text-white" />
+              <span className="w-9 h-9 rounded-full bg-white/15 group-hover:bg-white/25 flex items-center justify-center transition-colors">
+                <MessageCircle className="w-4 h-4 text-white" />
               </span>
-              <span className="text-[11px] text-blue-100 font-medium whitespace-nowrap">
+              <span className="text-[10px] text-blue-100 font-medium whitespace-nowrap">
                 ऐप भेजें
               </span>
             </button>
@@ -355,10 +394,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               onClick={onOpenSettings}
               className="flex flex-col items-center gap-1 group cursor-pointer"
             >
-              <span className="w-10 h-10 rounded-full bg-white/15 group-hover:bg-white/25 flex items-center justify-center transition-colors">
-                <Settings className="w-5 h-5 text-white" />
+              <span className="w-9 h-9 rounded-full bg-white/15 group-hover:bg-white/25 flex items-center justify-center transition-colors">
+                <Settings className="w-4 h-4 text-white" />
               </span>
-              <span className="text-[11px] text-blue-100 font-medium whitespace-nowrap">
+              <span className="text-[10px] text-blue-100 font-medium whitespace-nowrap">
                 सेटिंग
               </span>
             </button>
