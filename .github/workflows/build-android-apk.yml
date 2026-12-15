@@ -413,11 +413,22 @@ jobs:
           cp public/releases/SarpanchJeeto-MP-v1.0.apk ./SarpanchJeeto-MP-v1.0.apk
           ls -lh public/releases/SarpanchJeeto-MP-v1.0.apk
 
-      - name: Commit Signed Standalone APK to Repository & Create GitHub Release
+      - name: Commit Signed Standalone APK to Repository & Publish GitHub Release
         run: |
           git config user.name "varchasvaateeksh77-ui"
           git config user.email "varchasvaateeksh77-ui@users.noreply.github.com"
           git add public/releases/SarpanchJeeto-MP-v1.0.apk SarpanchJeeto-MP-v1.0.apk
           git diff --staged --quiet || (git commit -m "chore(release): build v1+v2+v3 signed standalone Android APK with embedded HTTPS asset server [skip ci]" && git push origin HEAD:main)
+
+          RELEASE_TAG="v3.0.0"
+          RELEASE_TITLE="Sarpanch Jeeto MP v3.0 (Latest) — Real Berasia AC #149 (3,500 Voters), Google Auth & Signed APK"
+          RELEASE_NOTES="Latest v1+v2+v3 signed standalone Android APK built from commit ${GITHUB_SHA::7} with 100% real Berasia AC #149 voter data, 312-booth directory, mobile Google Auth + Firestore sync, and offline 72,036-booth MP catalog."
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --title "$RELEASE_TITLE" --notes "$RELEASE_NOTES" --latest
+            gh release upload "$RELEASE_TAG" public/releases/SarpanchJeeto-MP-v1.0.apk --clobber
+          else
+            gh release create "$RELEASE_TAG" public/releases/SarpanchJeeto-MP-v1.0.apk --title "$RELEASE_TITLE" --notes "$RELEASE_NOTES" --latest
+          fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
