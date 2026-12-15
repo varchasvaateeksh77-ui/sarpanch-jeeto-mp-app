@@ -1,0 +1,1596 @@
+{
+  "constituency": {
+    "number": 149,
+    "name": "BERASIA (SC)",
+    "district": "Bhopal",
+    "state": "Madhya Pradesh"
+  },
+  "reference": {
+    "reportedFinalRollDate": "2026-02-21",
+    "reportedConstituencyTotal": 245030,
+    "source": "https://www.newsonair.gov.in/wp-content/uploads/2026/02/bhooo.pdf#page=2"
+  },
+  "publicBoothCounts": {
+    "source": "https://election.store/book/booth/madhya-pradesh/berasia-149",
+    "sourceType": "Third-party public listing; roll date not verified",
+    "rows": 312,
+    "sum": 245627,
+    "differenceFromReportedFinalRoll": 597,
+    "matching": "All 312 station labels match the two public booth indexes in part order after normalizing case and punctuation; repeated labels are distinguished by position. Not verified against official poll station records.",
+    "boothIndexSources": [
+      "https://voterslist.in/madhya-pradesh/berasia/",
+      "https://mylocalpedia.in/vidhan-sabha/madhya-pradesh/berasia"
+    ]
+  },
+  "historical": {
+    "election": "2023 Madhya Pradesh Assembly election",
+    "electors": 248208,
+    "male": 128765,
+    "female": 119439,
+    "thirdGender": 4,
+    "pollingStations": 270,
+    "source": "https://www.eci.gov.in/eci-backend/public/all_files/full-statistical-reports/mp/2023/Constituency_Data_Summery_Report.pdf#page=149"
+  },
+  "parts": [
+    {
+      "partNumber": 1,
+      "partNameAsListed": "SOORAJ PURA",
+      "publiclyListedElectorCount": 1028
+    },
+    {
+      "partNumber": 2,
+      "partNameAsListed": "umariya",
+      "publiclyListedElectorCount": 850
+    },
+    {
+      "partNumber": 3,
+      "partNameAsListed": "SINDHOUDA",
+      "publiclyListedElectorCount": 767
+    },
+    {
+      "partNumber": 4,
+      "partNameAsListed": "SINDHOUDA",
+      "publiclyListedElectorCount": 821
+    },
+    {
+      "partNumber": 5,
+      "partNameAsListed": "GHOGHAGALAPUR",
+      "publiclyListedElectorCount": 667
+    },
+    {
+      "partNumber": 6,
+      "partNameAsListed": "DHAMAN TODI",
+      "publiclyListedElectorCount": 434
+    },
+    {
+      "partNumber": 7,
+      "partNameAsListed": "NAZIRABAD",
+      "publiclyListedElectorCount": 1109
+    },
+    {
+      "partNumber": 8,
+      "partNameAsListed": "NAZIRABAD",
+      "publiclyListedElectorCount": 1094
+    },
+    {
+      "partNumber": 9,
+      "partNameAsListed": "NAZIRABAD",
+      "publiclyListedElectorCount": 825
+    },
+    {
+      "partNumber": 10,
+      "partNameAsListed": "KHEJADA KALYANAPUR",
+      "publiclyListedElectorCount": 1153
+    },
+    {
+      "partNumber": 11,
+      "partNameAsListed": "RAMAHA",
+      "publiclyListedElectorCount": 662
+    },
+    {
+      "partNumber": 12,
+      "partNameAsListed": "RAVATAPURA",
+      "publiclyListedElectorCount": 961
+    },
+    {
+      "partNumber": 13,
+      "partNameAsListed": "CHANDAPURA",
+      "publiclyListedElectorCount": 433
+    },
+    {
+      "partNumber": 14,
+      "partNameAsListed": "KHATAKHEDI",
+      "publiclyListedElectorCount": 663
+    },
+    {
+      "partNumber": 15,
+      "partNameAsListed": "GANAKHEDI",
+      "publiclyListedElectorCount": 443
+    },
+    {
+      "partNumber": 16,
+      "partNameAsListed": "KHEDALI",
+      "publiclyListedElectorCount": 628
+    },
+    {
+      "partNumber": 17,
+      "partNameAsListed": "KOLUKHEDI",
+      "publiclyListedElectorCount": 967
+    },
+    {
+      "partNumber": 18,
+      "partNameAsListed": "MAJIDAGADH",
+      "publiclyListedElectorCount": 691
+    },
+    {
+      "partNumber": 19,
+      "partNameAsListed": "GADHABRAHAMN",
+      "publiclyListedElectorCount": 726
+    },
+    {
+      "partNumber": 20,
+      "partNameAsListed": "khandariya",
+      "publiclyListedElectorCount": 651
+    },
+    {
+      "partNumber": 21,
+      "partNameAsListed": "haripur",
+      "publiclyListedElectorCount": 614
+    },
+    {
+      "partNumber": 22,
+      "partNameAsListed": "BILAKHOUH",
+      "publiclyListedElectorCount": 815
+    },
+    {
+      "partNumber": 23,
+      "partNameAsListed": "BILAKHOUH",
+      "publiclyListedElectorCount": 857
+    },
+    {
+      "partNumber": 24,
+      "partNameAsListed": "BADARU",
+      "publiclyListedElectorCount": 979
+    },
+    {
+      "partNumber": 25,
+      "partNameAsListed": "NAYASAMAND",
+      "publiclyListedElectorCount": 812
+    },
+    {
+      "partNumber": 26,
+      "partNameAsListed": "NAYASAMAND",
+      "publiclyListedElectorCount": 889
+    },
+    {
+      "partNumber": 27,
+      "partNameAsListed": "MANAKUND",
+      "publiclyListedElectorCount": 737
+    },
+    {
+      "partNumber": 28,
+      "partNameAsListed": "kadaiya kota",
+      "publiclyListedElectorCount": 897
+    },
+    {
+      "partNumber": 29,
+      "partNameAsListed": "bhesana",
+      "publiclyListedElectorCount": 454
+    },
+    {
+      "partNumber": 30,
+      "partNameAsListed": "SURANA",
+      "publiclyListedElectorCount": 658
+    },
+    {
+      "partNumber": 31,
+      "partNameAsListed": "KADHAIYA KALAN",
+      "publiclyListedElectorCount": 1012
+    },
+    {
+      "partNumber": 32,
+      "partNameAsListed": "KHAJURIYA KALAN",
+      "publiclyListedElectorCount": 539
+    },
+    {
+      "partNumber": 33,
+      "partNameAsListed": "bhatni",
+      "publiclyListedElectorCount": 777
+    },
+    {
+      "partNumber": 34,
+      "partNameAsListed": "BAHARABAL",
+      "publiclyListedElectorCount": 687
+    },
+    {
+      "partNumber": 35,
+      "partNameAsListed": "BADABELI KALAN",
+      "publiclyListedElectorCount": 655
+    },
+    {
+      "partNumber": 36,
+      "partNameAsListed": "DOGARAGAV",
+      "publiclyListedElectorCount": 454
+    },
+    {
+      "partNumber": 37,
+      "partNameAsListed": "AMARPUR",
+      "publiclyListedElectorCount": 779
+    },
+    {
+      "partNumber": 38,
+      "partNameAsListed": "BARKHEDA KALA",
+      "publiclyListedElectorCount": 647
+    },
+    {
+      "partNumber": 39,
+      "partNameAsListed": "ANKIYA",
+      "publiclyListedElectorCount": 761
+    },
+    {
+      "partNumber": 40,
+      "partNameAsListed": "vijavan kalan",
+      "publiclyListedElectorCount": 880
+    },
+    {
+      "partNumber": 41,
+      "partNameAsListed": "BHAKAVAH",
+      "publiclyListedElectorCount": 455
+    },
+    {
+      "partNumber": 42,
+      "partNameAsListed": "NIMAKHEDI",
+      "publiclyListedElectorCount": 632
+    },
+    {
+      "partNumber": 43,
+      "partNameAsListed": "BHUJAPURAKALAN",
+      "publiclyListedElectorCount": 974
+    },
+    {
+      "partNumber": 44,
+      "partNameAsListed": "sunaga",
+      "publiclyListedElectorCount": 995
+    },
+    {
+      "partNumber": 45,
+      "partNameAsListed": "badli",
+      "publiclyListedElectorCount": 322
+    },
+    {
+      "partNumber": 46,
+      "partNameAsListed": "RUNAHA",
+      "publiclyListedElectorCount": 804
+    },
+    {
+      "partNumber": 47,
+      "partNameAsListed": "RUNAHA",
+      "publiclyListedElectorCount": 831
+    },
+    {
+      "partNumber": 48,
+      "partNameAsListed": "runaha",
+      "publiclyListedElectorCount": 814
+    },
+    {
+      "partNumber": 49,
+      "partNameAsListed": "MANGALAGADH",
+      "publiclyListedElectorCount": 881
+    },
+    {
+      "partNumber": 50,
+      "partNameAsListed": "DHUTAKHEDI",
+      "publiclyListedElectorCount": 1146
+    },
+    {
+      "partNumber": 51,
+      "partNameAsListed": "PARASON",
+      "publiclyListedElectorCount": 616
+    },
+    {
+      "partNumber": 52,
+      "partNameAsListed": "MANIKHEDI",
+      "publiclyListedElectorCount": 980
+    },
+    {
+      "partNumber": 53,
+      "partNameAsListed": "BAGSI",
+      "publiclyListedElectorCount": 1075
+    },
+    {
+      "partNumber": 54,
+      "partNameAsListed": "JAJAN KHEDI",
+      "publiclyListedElectorCount": 563
+    },
+    {
+      "partNumber": 55,
+      "partNameAsListed": "KOLUKHEDIKALAN",
+      "publiclyListedElectorCount": 1097
+    },
+    {
+      "partNumber": 56,
+      "partNameAsListed": "KOLUKHEDIKALAN",
+      "publiclyListedElectorCount": 968
+    },
+    {
+      "partNumber": 57,
+      "partNameAsListed": "kotra",
+      "publiclyListedElectorCount": 585
+    },
+    {
+      "partNumber": 58,
+      "partNameAsListed": "semra bheropura",
+      "publiclyListedElectorCount": 652
+    },
+    {
+      "partNumber": 59,
+      "partNameAsListed": "JHIRANIYA",
+      "publiclyListedElectorCount": 1067
+    },
+    {
+      "partNumber": 60,
+      "partNameAsListed": "KADHAIYA CHANVAR",
+      "publiclyListedElectorCount": 1078
+    },
+    {
+      "partNumber": 61,
+      "partNameAsListed": "KADHAIYA khoh",
+      "publiclyListedElectorCount": 586
+    },
+    {
+      "partNumber": 62,
+      "partNameAsListed": "dhanora",
+      "publiclyListedElectorCount": 962
+    },
+    {
+      "partNumber": 63,
+      "partNameAsListed": "jangaliya pura",
+      "publiclyListedElectorCount": 388
+    },
+    {
+      "partNumber": 64,
+      "partNameAsListed": "PARASOURA",
+      "publiclyListedElectorCount": 967
+    },
+    {
+      "partNumber": 65,
+      "partNameAsListed": "Hinotiya",
+      "publiclyListedElectorCount": 516
+    },
+    {
+      "partNumber": 66,
+      "partNameAsListed": "damila",
+      "publiclyListedElectorCount": 920
+    },
+    {
+      "partNumber": 67,
+      "partNameAsListed": "kanera",
+      "publiclyListedElectorCount": 554
+    },
+    {
+      "partNumber": 68,
+      "partNameAsListed": "GADAKALA",
+      "publiclyListedElectorCount": 846
+    },
+    {
+      "partNumber": 69,
+      "partNameAsListed": "GADHAKALAN",
+      "publiclyListedElectorCount": 671
+    },
+    {
+      "partNumber": 70,
+      "partNameAsListed": "GADHAKALAN",
+      "publiclyListedElectorCount": 868
+    },
+    {
+      "partNumber": 71,
+      "partNameAsListed": "PASAIYA",
+      "publiclyListedElectorCount": 932
+    },
+    {
+      "partNumber": 72,
+      "partNameAsListed": "GUJARATODI",
+      "publiclyListedElectorCount": 974
+    },
+    {
+      "partNumber": 73,
+      "partNameAsListed": "taravali khurd",
+      "publiclyListedElectorCount": 802
+    },
+    {
+      "partNumber": 74,
+      "partNameAsListed": "indar pura",
+      "publiclyListedElectorCount": 466
+    },
+    {
+      "partNumber": 75,
+      "partNameAsListed": "kadheiya shah",
+      "publiclyListedElectorCount": 1080
+    },
+    {
+      "partNumber": 76,
+      "partNameAsListed": "rampura khurd",
+      "publiclyListedElectorCount": 310
+    },
+    {
+      "partNumber": 77,
+      "partNameAsListed": "CHATAHEDI",
+      "publiclyListedElectorCount": 1150
+    },
+    {
+      "partNumber": 78,
+      "partNameAsListed": "GODIPURA",
+      "publiclyListedElectorCount": 1084
+    },
+    {
+      "partNumber": 79,
+      "partNameAsListed": "BAGAPURA",
+      "publiclyListedElectorCount": 605
+    },
+    {
+      "partNumber": 80,
+      "partNameAsListed": "KHITAVAS",
+      "publiclyListedElectorCount": 972
+    },
+    {
+      "partNumber": 81,
+      "partNameAsListed": "saloi sangraj",
+      "publiclyListedElectorCount": 776
+    },
+    {
+      "partNumber": 82,
+      "partNameAsListed": "devalkheda",
+      "publiclyListedElectorCount": 431
+    },
+    {
+      "partNumber": 83,
+      "partNameAsListed": "HABIBAGANJ",
+      "publiclyListedElectorCount": 594
+    },
+    {
+      "partNumber": 84,
+      "partNameAsListed": "habibganj",
+      "publiclyListedElectorCount": 540
+    },
+    {
+      "partNumber": 85,
+      "partNameAsListed": "BHOJAPURA",
+      "publiclyListedElectorCount": 591
+    },
+    {
+      "partNumber": 86,
+      "partNameAsListed": "RAMAGADHA",
+      "publiclyListedElectorCount": 876
+    },
+    {
+      "partNumber": 87,
+      "partNameAsListed": "mahua keda",
+      "publiclyListedElectorCount": 662
+    },
+    {
+      "partNumber": 88,
+      "partNameAsListed": "UNCHI LALOI",
+      "publiclyListedElectorCount": 876
+    },
+    {
+      "partNumber": 89,
+      "partNameAsListed": "LALOI",
+      "publiclyListedElectorCount": 501
+    },
+    {
+      "partNumber": 90,
+      "partNameAsListed": "CHAPADIYA",
+      "publiclyListedElectorCount": 597
+    },
+    {
+      "partNumber": 91,
+      "partNameAsListed": "VIRAHA SHYAMAKHEDI",
+      "publiclyListedElectorCount": 563
+    },
+    {
+      "partNumber": 92,
+      "partNameAsListed": "viraha shyam khedi",
+      "publiclyListedElectorCount": 583
+    },
+    {
+      "partNumber": 93,
+      "partNameAsListed": "PIPALIYA HASANABAD",
+      "publiclyListedElectorCount": 870
+    },
+    {
+      "partNumber": 94,
+      "partNameAsListed": "PIPALIYA HASANABAD",
+      "publiclyListedElectorCount": 815
+    },
+    {
+      "partNumber": 95,
+      "partNameAsListed": "DHEKPUR",
+      "publiclyListedElectorCount": 721
+    },
+    {
+      "partNumber": 96,
+      "partNameAsListed": "dhekpur",
+      "publiclyListedElectorCount": 559
+    },
+    {
+      "partNumber": 97,
+      "partNameAsListed": "KHEJADAMISHR",
+      "publiclyListedElectorCount": 631
+    },
+    {
+      "partNumber": 98,
+      "partNameAsListed": "MEGARA KALAN",
+      "publiclyListedElectorCount": 1012
+    },
+    {
+      "partNumber": 99,
+      "partNameAsListed": "HINOTIYA PIRAN",
+      "publiclyListedElectorCount": 496
+    },
+    {
+      "partNumber": 100,
+      "partNameAsListed": "BEJAKHEDI (JAMUSAR KHURDA)",
+      "publiclyListedElectorCount": 604
+    },
+    {
+      "partNumber": 101,
+      "partNameAsListed": "BHOORI PATHAR",
+      "publiclyListedElectorCount": 424
+    },
+    {
+      "partNumber": 102,
+      "partNameAsListed": "JAMUSAR KALAN",
+      "publiclyListedElectorCount": 1046
+    },
+    {
+      "partNumber": 103,
+      "partNameAsListed": "JAMUSAR KALAN",
+      "publiclyListedElectorCount": 909
+    },
+    {
+      "partNumber": 104,
+      "partNameAsListed": "SOHAYA",
+      "publiclyListedElectorCount": 1147
+    },
+    {
+      "partNumber": 105,
+      "partNameAsListed": "SOHAYA",
+      "publiclyListedElectorCount": 1038
+    },
+    {
+      "partNumber": 106,
+      "partNameAsListed": "HINOTIYAGHAT",
+      "publiclyListedElectorCount": 445
+    },
+    {
+      "partNumber": 107,
+      "partNameAsListed": "DOHAYA",
+      "publiclyListedElectorCount": 1094
+    },
+    {
+      "partNumber": 108,
+      "partNameAsListed": "DHATURIYA",
+      "publiclyListedElectorCount": 636
+    },
+    {
+      "partNumber": 109,
+      "partNameAsListed": "RANIKHAJURI",
+      "publiclyListedElectorCount": 620
+    },
+    {
+      "partNumber": 110,
+      "partNameAsListed": "DOJYAI",
+      "publiclyListedElectorCount": 987
+    },
+    {
+      "partNumber": 111,
+      "partNameAsListed": "ARJUNAKHEDI",
+      "publiclyListedElectorCount": 585
+    },
+    {
+      "partNumber": 112,
+      "partNameAsListed": "PURAKHANA",
+      "publiclyListedElectorCount": 813
+    },
+    {
+      "partNumber": 113,
+      "partNameAsListed": "BARAKHEDA YAKUB",
+      "publiclyListedElectorCount": 967
+    },
+    {
+      "partNumber": 114,
+      "partNameAsListed": "HINGONI",
+      "publiclyListedElectorCount": 487
+    },
+    {
+      "partNumber": 115,
+      "partNameAsListed": "PARASORIYA",
+      "publiclyListedElectorCount": 533
+    },
+    {
+      "partNumber": 116,
+      "partNameAsListed": "BARRAI",
+      "publiclyListedElectorCount": 897
+    },
+    {
+      "partNumber": 117,
+      "partNameAsListed": "SEMARIKHURD",
+      "publiclyListedElectorCount": 460
+    },
+    {
+      "partNumber": 118,
+      "partNameAsListed": "GARETHIYABAJYAPHAT",
+      "publiclyListedElectorCount": 403
+    },
+    {
+      "partNumber": 119,
+      "partNameAsListed": "KARARIYA",
+      "publiclyListedElectorCount": 735
+    },
+    {
+      "partNumber": 120,
+      "partNameAsListed": "MANAKHYAI",
+      "publiclyListedElectorCount": 766
+    },
+    {
+      "partNumber": 121,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 830
+    },
+    {
+      "partNumber": 122,
+      "partNameAsListed": "berasia",
+      "publiclyListedElectorCount": 589
+    },
+    {
+      "partNumber": 123,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 1053
+    },
+    {
+      "partNumber": 124,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 1143
+    },
+    {
+      "partNumber": 125,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 1139
+    },
+    {
+      "partNumber": 126,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 861
+    },
+    {
+      "partNumber": 127,
+      "partNameAsListed": "berasia",
+      "publiclyListedElectorCount": 548
+    },
+    {
+      "partNumber": 128,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 1030
+    },
+    {
+      "partNumber": 129,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 811
+    },
+    {
+      "partNumber": 130,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 572
+    },
+    {
+      "partNumber": 131,
+      "partNameAsListed": "berasia",
+      "publiclyListedElectorCount": 588
+    },
+    {
+      "partNumber": 132,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 668
+    },
+    {
+      "partNumber": 133,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 1143
+    },
+    {
+      "partNumber": 134,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 652
+    },
+    {
+      "partNumber": 135,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 903
+    },
+    {
+      "partNumber": 136,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 1024
+    },
+    {
+      "partNumber": 137,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 794
+    },
+    {
+      "partNumber": 138,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 792
+    },
+    {
+      "partNumber": 139,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 954
+    },
+    {
+      "partNumber": 140,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 806
+    },
+    {
+      "partNumber": 141,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 996
+    },
+    {
+      "partNumber": 142,
+      "partNameAsListed": "berasia",
+      "publiclyListedElectorCount": 499
+    },
+    {
+      "partNumber": 143,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 658
+    },
+    {
+      "partNumber": 144,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 710
+    },
+    {
+      "partNumber": 145,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 912
+    },
+    {
+      "partNumber": 146,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 875
+    },
+    {
+      "partNumber": 147,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 636
+    },
+    {
+      "partNumber": 148,
+      "partNameAsListed": "berasia",
+      "publiclyListedElectorCount": 582
+    },
+    {
+      "partNumber": 149,
+      "partNameAsListed": "BERASIA",
+      "publiclyListedElectorCount": 639
+    },
+    {
+      "partNumber": 150,
+      "partNameAsListed": "KHAJURIYA RAMDAS",
+      "publiclyListedElectorCount": 854
+    },
+    {
+      "partNumber": 151,
+      "partNameAsListed": "NARELA BAJAYAPHAT",
+      "publiclyListedElectorCount": 747
+    },
+    {
+      "partNumber": 152,
+      "partNameAsListed": "NALAKHEDA",
+      "publiclyListedElectorCount": 919
+    },
+    {
+      "partNumber": 153,
+      "partNameAsListed": "NALAKHEDA",
+      "publiclyListedElectorCount": 731
+    },
+    {
+      "partNumber": 154,
+      "partNameAsListed": "KHUKARIYA",
+      "publiclyListedElectorCount": 743
+    },
+    {
+      "partNumber": 155,
+      "partNameAsListed": "JHIRANIYAKANKAD",
+      "publiclyListedElectorCount": 734
+    },
+    {
+      "partNumber": 156,
+      "partNameAsListed": "DOULATPURA",
+      "publiclyListedElectorCount": 762
+    },
+    {
+      "partNumber": 157,
+      "partNameAsListed": "KARAN PURA",
+      "publiclyListedElectorCount": 727
+    },
+    {
+      "partNumber": 158,
+      "partNameAsListed": "RAMAPURABALACHON",
+      "publiclyListedElectorCount": 1165
+    },
+    {
+      "partNumber": 159,
+      "partNameAsListed": "RAMPURABALACHOUN",
+      "publiclyListedElectorCount": 642
+    },
+    {
+      "partNumber": 160,
+      "partNameAsListed": "GORIYASANAKHEDA",
+      "publiclyListedElectorCount": 456
+    },
+    {
+      "partNumber": 161,
+      "partNameAsListed": "GANGAPIPALIYA",
+      "publiclyListedElectorCount": 1001
+    },
+    {
+      "partNumber": 162,
+      "partNameAsListed": "JUNAPANI",
+      "publiclyListedElectorCount": 891
+    },
+    {
+      "partNumber": 163,
+      "partNameAsListed": "MAHOLI",
+      "publiclyListedElectorCount": 776
+    },
+    {
+      "partNumber": 164,
+      "partNameAsListed": "UNDRAI",
+      "publiclyListedElectorCount": 841
+    },
+    {
+      "partNumber": 165,
+      "partNameAsListed": "KACHANARIYA",
+      "publiclyListedElectorCount": 928
+    },
+    {
+      "partNumber": 166,
+      "partNameAsListed": "HIRANAKHEDI",
+      "publiclyListedElectorCount": 1048
+    },
+    {
+      "partNumber": 167,
+      "partNameAsListed": "DHAMARRA",
+      "publiclyListedElectorCount": 806
+    },
+    {
+      "partNumber": 168,
+      "partNameAsListed": "dhamrra",
+      "publiclyListedElectorCount": 820
+    },
+    {
+      "partNumber": 169,
+      "partNameAsListed": "DHAMARRA",
+      "publiclyListedElectorCount": 761
+    },
+    {
+      "partNumber": 170,
+      "partNameAsListed": "IJAGIRI",
+      "publiclyListedElectorCount": 1000
+    },
+    {
+      "partNumber": 171,
+      "partNameAsListed": "HARRAKHEDA",
+      "publiclyListedElectorCount": 881
+    },
+    {
+      "partNumber": 172,
+      "partNameAsListed": "HARRAKHEDA",
+      "publiclyListedElectorCount": 878
+    },
+    {
+      "partNumber": 173,
+      "partNameAsListed": "TANDA",
+      "publiclyListedElectorCount": 567
+    },
+    {
+      "partNumber": 174,
+      "partNameAsListed": "semari kala",
+      "publiclyListedElectorCount": 730
+    },
+    {
+      "partNumber": 175,
+      "partNameAsListed": "kolu khedi sadak",
+      "publiclyListedElectorCount": 469
+    },
+    {
+      "partNumber": 176,
+      "partNameAsListed": "SONAKACHCHH",
+      "publiclyListedElectorCount": 733
+    },
+    {
+      "partNumber": 177,
+      "partNameAsListed": "TARABALI KALAN",
+      "publiclyListedElectorCount": 868
+    },
+    {
+      "partNumber": 178,
+      "partNameAsListed": "BHAISODA",
+      "publiclyListedElectorCount": 596
+    },
+    {
+      "partNumber": 179,
+      "partNameAsListed": "bhesonda",
+      "publiclyListedElectorCount": 547
+    },
+    {
+      "partNumber": 180,
+      "partNameAsListed": "GARETHIYADANGI",
+      "publiclyListedElectorCount": 773
+    },
+    {
+      "partNumber": 181,
+      "partNameAsListed": "SEMARAKALAN",
+      "publiclyListedElectorCount": 1061
+    },
+    {
+      "partNumber": 182,
+      "partNameAsListed": "BARRICHHIRAKHEDA",
+      "publiclyListedElectorCount": 1069
+    },
+    {
+      "partNumber": 183,
+      "partNameAsListed": "IMALIYANARENDRA",
+      "publiclyListedElectorCount": 999
+    },
+    {
+      "partNumber": 184,
+      "partNameAsListed": "KULHOR",
+      "publiclyListedElectorCount": 1012
+    },
+    {
+      "partNumber": 185,
+      "partNameAsListed": "KULHOR",
+      "publiclyListedElectorCount": 817
+    },
+    {
+      "partNumber": 186,
+      "partNameAsListed": "BAIRAGADH",
+      "publiclyListedElectorCount": 687
+    },
+    {
+      "partNumber": 187,
+      "partNameAsListed": "DUNGARIYA",
+      "publiclyListedElectorCount": 763
+    },
+    {
+      "partNumber": 188,
+      "partNameAsListed": "DUNGARIYA",
+      "publiclyListedElectorCount": 826
+    },
+    {
+      "partNumber": 189,
+      "partNameAsListed": "PARAVARIYA",
+      "publiclyListedElectorCount": 506
+    },
+    {
+      "partNumber": 190,
+      "partNameAsListed": "HAMIDAKHEDI",
+      "publiclyListedElectorCount": 449
+    },
+    {
+      "partNumber": 191,
+      "partNameAsListed": "BAVACHIYA",
+      "publiclyListedElectorCount": 768
+    },
+    {
+      "partNumber": 192,
+      "partNameAsListed": "BAVACHIYA",
+      "publiclyListedElectorCount": 839
+    },
+    {
+      "partNumber": 193,
+      "partNameAsListed": "LAHARAPUR",
+      "publiclyListedElectorCount": 816
+    },
+    {
+      "partNumber": 194,
+      "partNameAsListed": "narela damodar",
+      "publiclyListedElectorCount": 636
+    },
+    {
+      "partNumber": 195,
+      "partNameAsListed": "khjuri raku",
+      "publiclyListedElectorCount": 558
+    },
+    {
+      "partNumber": 196,
+      "partNameAsListed": "LALARIYA",
+      "publiclyListedElectorCount": 1077
+    },
+    {
+      "partNumber": 197,
+      "partNameAsListed": "LALARIYA",
+      "publiclyListedElectorCount": 1058
+    },
+    {
+      "partNumber": 198,
+      "partNameAsListed": "LALARIYA",
+      "publiclyListedElectorCount": 1070
+    },
+    {
+      "partNumber": 199,
+      "partNameAsListed": "LALARIYA",
+      "publiclyListedElectorCount": 694
+    },
+    {
+      "partNumber": 200,
+      "partNameAsListed": "LALARIYA",
+      "publiclyListedElectorCount": 716
+    },
+    {
+      "partNumber": 201,
+      "partNameAsListed": "CHHAPARIYAI",
+      "publiclyListedElectorCount": 723
+    },
+    {
+      "partNumber": 202,
+      "partNameAsListed": "JHIKARIYA KHURD",
+      "publiclyListedElectorCount": 879
+    },
+    {
+      "partNumber": 203,
+      "partNameAsListed": "DAMAKHEDA",
+      "publiclyListedElectorCount": 749
+    },
+    {
+      "partNumber": 204,
+      "partNameAsListed": "DAMAKHEDA",
+      "publiclyListedElectorCount": 736
+    },
+    {
+      "partNumber": 205,
+      "partNameAsListed": "LANGARAPUR",
+      "publiclyListedElectorCount": 809
+    },
+    {
+      "partNumber": 206,
+      "partNameAsListed": "vineka",
+      "publiclyListedElectorCount": 726
+    },
+    {
+      "partNumber": 207,
+      "partNameAsListed": "SAPOUA",
+      "publiclyListedElectorCount": 1093
+    },
+    {
+      "partNumber": 208,
+      "partNameAsListed": "CHATHOU",
+      "publiclyListedElectorCount": 541
+    },
+    {
+      "partNumber": 209,
+      "partNameAsListed": "arravati",
+      "publiclyListedElectorCount": 643
+    },
+    {
+      "partNumber": 210,
+      "partNameAsListed": "pipal khedi",
+      "publiclyListedElectorCount": 631
+    },
+    {
+      "partNumber": 211,
+      "partNameAsListed": "BARODI",
+      "publiclyListedElectorCount": 805
+    },
+    {
+      "partNumber": 212,
+      "partNameAsListed": "SAGONIKALAN",
+      "publiclyListedElectorCount": 488
+    },
+    {
+      "partNumber": 213,
+      "partNameAsListed": "BARAKHEDABARAMAD",
+      "publiclyListedElectorCount": 728
+    },
+    {
+      "partNumber": 214,
+      "partNameAsListed": "BARAKHEDABARAMAD",
+      "publiclyListedElectorCount": 709
+    },
+    {
+      "partNumber": 215,
+      "partNameAsListed": "ROJIYABAJYAPHAT",
+      "publiclyListedElectorCount": 661
+    },
+    {
+      "partNumber": 216,
+      "partNameAsListed": "BUDHORAKALAN",
+      "publiclyListedElectorCount": 863
+    },
+    {
+      "partNumber": 217,
+      "partNameAsListed": "BARRI MU. BAGARAJ",
+      "publiclyListedElectorCount": 554
+    },
+    {
+      "partNumber": 218,
+      "partNameAsListed": "BAGRAJ",
+      "publiclyListedElectorCount": 890
+    },
+    {
+      "partNumber": 219,
+      "partNameAsListed": "RUSALLI",
+      "publiclyListedElectorCount": 799
+    },
+    {
+      "partNumber": 220,
+      "partNameAsListed": "PARDI",
+      "publiclyListedElectorCount": 853
+    },
+    {
+      "partNumber": 221,
+      "partNameAsListed": "KHADAMPUR",
+      "publiclyListedElectorCount": 741
+    },
+    {
+      "partNumber": 222,
+      "partNameAsListed": "DILLOUD",
+      "publiclyListedElectorCount": 997
+    },
+    {
+      "partNumber": 223,
+      "partNameAsListed": "DILLOUD",
+      "publiclyListedElectorCount": 854
+    },
+    {
+      "partNumber": 224,
+      "partNameAsListed": "RODIYA",
+      "publiclyListedElectorCount": 662
+    },
+    {
+      "partNumber": 225,
+      "partNameAsListed": "RODIYA",
+      "publiclyListedElectorCount": 686
+    },
+    {
+      "partNumber": 226,
+      "partNameAsListed": "KALARA",
+      "publiclyListedElectorCount": 986
+    },
+    {
+      "partNumber": 227,
+      "partNameAsListed": "KALARA",
+      "publiclyListedElectorCount": 881
+    },
+    {
+      "partNumber": 228,
+      "partNameAsListed": "UNIDA",
+      "publiclyListedElectorCount": 1045
+    },
+    {
+      "partNumber": 229,
+      "partNameAsListed": "kutkipura",
+      "publiclyListedElectorCount": 617
+    },
+    {
+      "partNumber": 230,
+      "partNameAsListed": "khedi",
+      "publiclyListedElectorCount": 497
+    },
+    {
+      "partNumber": 231,
+      "partNameAsListed": "PIPALAKHEDA",
+      "publiclyListedElectorCount": 1076
+    },
+    {
+      "partNumber": 232,
+      "partNameAsListed": "KARONDIYA",
+      "publiclyListedElectorCount": 1137
+    },
+    {
+      "partNumber": 233,
+      "partNameAsListed": "GUNGA",
+      "publiclyListedElectorCount": 1016
+    },
+    {
+      "partNumber": 234,
+      "partNameAsListed": "GUNAGA",
+      "publiclyListedElectorCount": 1018
+    },
+    {
+      "partNumber": 235,
+      "partNameAsListed": "GUNAGA",
+      "publiclyListedElectorCount": 1052
+    },
+    {
+      "partNumber": 236,
+      "partNameAsListed": "MANIKHEDI",
+      "publiclyListedElectorCount": 1087
+    },
+    {
+      "partNumber": 237,
+      "partNameAsListed": "JETPURA",
+      "publiclyListedElectorCount": 661
+    },
+    {
+      "partNumber": 238,
+      "partNameAsListed": "RATUARATANAPUR",
+      "publiclyListedElectorCount": 968
+    },
+    {
+      "partNumber": 239,
+      "partNameAsListed": "RATUARATANAPUR",
+      "publiclyListedElectorCount": 901
+    },
+    {
+      "partNumber": 240,
+      "partNameAsListed": "BERKHEDI KALA",
+      "publiclyListedElectorCount": 472
+    },
+    {
+      "partNumber": 241,
+      "partNameAsListed": "HINOTI ROAD",
+      "publiclyListedElectorCount": 715
+    },
+    {
+      "partNumber": 242,
+      "partNameAsListed": "hinoti sadak",
+      "publiclyListedElectorCount": 628
+    },
+    {
+      "partNumber": 243,
+      "partNameAsListed": "UNTAKHEDA",
+      "publiclyListedElectorCount": 853
+    },
+    {
+      "partNumber": 244,
+      "partNameAsListed": "SUKALIYA",
+      "publiclyListedElectorCount": 836
+    },
+    {
+      "partNumber": 245,
+      "partNameAsListed": "PIPALIYAKADIM",
+      "publiclyListedElectorCount": 592
+    },
+    {
+      "partNumber": 246,
+      "partNameAsListed": "KOTARA CHOPADA",
+      "publiclyListedElectorCount": 1044
+    },
+    {
+      "partNumber": 247,
+      "partNameAsListed": "BHAINSAKHEDA",
+      "publiclyListedElectorCount": 872
+    },
+    {
+      "partNumber": 248,
+      "partNameAsListed": "karond khurd",
+      "publiclyListedElectorCount": 908
+    },
+    {
+      "partNumber": 249,
+      "partNameAsListed": "kanera",
+      "publiclyListedElectorCount": 543
+    },
+    {
+      "partNumber": 250,
+      "partNameAsListed": "agariya",
+      "publiclyListedElectorCount": 784
+    },
+    {
+      "partNumber": 251,
+      "partNameAsListed": "raslakhedi",
+      "publiclyListedElectorCount": 575
+    },
+    {
+      "partNumber": 252,
+      "partNameAsListed": "NIPANIYA JAT",
+      "publiclyListedElectorCount": 740
+    },
+    {
+      "partNumber": 253,
+      "partNameAsListed": "nipaniya jat",
+      "publiclyListedElectorCount": 686
+    },
+    {
+      "partNumber": 254,
+      "partNameAsListed": "RAIPUR",
+      "publiclyListedElectorCount": 756
+    },
+    {
+      "partNumber": 255,
+      "partNameAsListed": "RAYPUR",
+      "publiclyListedElectorCount": 662
+    },
+    {
+      "partNumber": 256,
+      "partNameAsListed": "DUPADIYA",
+      "publiclyListedElectorCount": 451
+    },
+    {
+      "partNumber": 257,
+      "partNameAsListed": "KACHHI BARAKHEDA",
+      "publiclyListedElectorCount": 620
+    },
+    {
+      "partNumber": 258,
+      "partNameAsListed": "BARKHEDI HAJJAM",
+      "publiclyListedElectorCount": 845
+    },
+    {
+      "partNumber": 259,
+      "partNameAsListed": "RATATAL",
+      "publiclyListedElectorCount": 679
+    },
+    {
+      "partNumber": 260,
+      "partNameAsListed": "KHAJURI",
+      "publiclyListedElectorCount": 698
+    },
+    {
+      "partNumber": 261,
+      "partNameAsListed": "GURADIYA",
+      "publiclyListedElectorCount": 1074
+    },
+    {
+      "partNumber": 262,
+      "partNameAsListed": "TARA SEVANIYAN PURVI BHAG",
+      "publiclyListedElectorCount": 860
+    },
+    {
+      "partNumber": 263,
+      "partNameAsListed": "TARA SEVANIYA",
+      "publiclyListedElectorCount": 746
+    },
+    {
+      "partNumber": 264,
+      "partNameAsListed": "tarasevaniya",
+      "publiclyListedElectorCount": 809
+    },
+    {
+      "partNumber": 265,
+      "partNameAsListed": "NIPANIYA SUKHA",
+      "publiclyListedElectorCount": 889
+    },
+    {
+      "partNumber": 266,
+      "partNameAsListed": "SHAHPUR",
+      "publiclyListedElectorCount": 1103
+    },
+    {
+      "partNumber": 267,
+      "partNameAsListed": "KUTHAR",
+      "publiclyListedElectorCount": 1083
+    },
+    {
+      "partNumber": 268,
+      "partNameAsListed": "CHANDERI",
+      "publiclyListedElectorCount": 661
+    },
+    {
+      "partNumber": 269,
+      "partNameAsListed": "chanderi",
+      "publiclyListedElectorCount": 656
+    },
+    {
+      "partNumber": 270,
+      "partNameAsListed": "BAGONIYA",
+      "publiclyListedElectorCount": 884
+    },
+    {
+      "partNumber": 271,
+      "partNameAsListed": "BAGONIYA",
+      "publiclyListedElectorCount": 775
+    },
+    {
+      "partNumber": 272,
+      "partNameAsListed": "PURA CHHINDAVADA",
+      "publiclyListedElectorCount": 878
+    },
+    {
+      "partNumber": 273,
+      "partNameAsListed": "shekhpura",
+      "publiclyListedElectorCount": 761
+    },
+    {
+      "partNumber": 274,
+      "partNameAsListed": "MUGALIYA HAT",
+      "publiclyListedElectorCount": 970
+    },
+    {
+      "partNumber": 275,
+      "partNameAsListed": "MUGALIYA HAT",
+      "publiclyListedElectorCount": 848
+    },
+    {
+      "partNumber": 276,
+      "partNameAsListed": "JHIRANIYA",
+      "publiclyListedElectorCount": 827
+    },
+    {
+      "partNumber": 277,
+      "partNameAsListed": "KALA KHEDI",
+      "publiclyListedElectorCount": 681
+    },
+    {
+      "partNumber": 278,
+      "partNameAsListed": "PARAVALIYA ROAD",
+      "publiclyListedElectorCount": 980
+    },
+    {
+      "partNumber": 279,
+      "partNameAsListed": "PARAVALIYA ROAD",
+      "publiclyListedElectorCount": 1020
+    },
+    {
+      "partNumber": 280,
+      "partNameAsListed": "PARAVALIYA ROAD",
+      "publiclyListedElectorCount": 1006
+    },
+    {
+      "partNumber": 281,
+      "partNameAsListed": "BARKHEDA BONDAR",
+      "publiclyListedElectorCount": 800
+    },
+    {
+      "partNumber": 282,
+      "partNameAsListed": "BARKHEDA BONDAR",
+      "publiclyListedElectorCount": 594
+    },
+    {
+      "partNumber": 283,
+      "partNameAsListed": "MUBARAKPUR",
+      "publiclyListedElectorCount": 870
+    },
+    {
+      "partNumber": 284,
+      "partNameAsListed": "MUBARAKPUR",
+      "publiclyListedElectorCount": 748
+    },
+    {
+      "partNumber": 285,
+      "partNameAsListed": "KURANA",
+      "publiclyListedElectorCount": 1074
+    },
+    {
+      "partNumber": 286,
+      "partNameAsListed": "KURANA",
+      "publiclyListedElectorCount": 1055
+    },
+    {
+      "partNumber": 287,
+      "partNameAsListed": "chandu khedi",
+      "publiclyListedElectorCount": 908
+    },
+    {
+      "partNumber": 288,
+      "partNameAsListed": "badarkha",
+      "publiclyListedElectorCount": 512
+    },
+    {
+      "partNumber": 289,
+      "partNameAsListed": "khejda dev",
+      "publiclyListedElectorCount": 769
+    },
+    {
+      "partNumber": 290,
+      "partNameAsListed": "chandpur",
+      "publiclyListedElectorCount": 623
+    },
+    {
+      "partNumber": 291,
+      "partNameAsListed": "hajjam pura",
+      "publiclyListedElectorCount": 362
+    },
+    {
+      "partNumber": 292,
+      "partNameAsListed": "acharpura",
+      "publiclyListedElectorCount": 997
+    },
+    {
+      "partNumber": 293,
+      "partNameAsListed": "BINAPUR",
+      "publiclyListedElectorCount": 1151
+    },
+    {
+      "partNumber": 294,
+      "partNameAsListed": "BHEROPURA",
+      "publiclyListedElectorCount": 776
+    },
+    {
+      "partNumber": 295,
+      "partNameAsListed": "INTKHEDI",
+      "publiclyListedElectorCount": 842
+    },
+    {
+      "partNumber": 296,
+      "partNameAsListed": "INTKHEDI",
+      "publiclyListedElectorCount": 744
+    },
+    {
+      "partNumber": 297,
+      "partNameAsListed": "intkhedi",
+      "publiclyListedElectorCount": 774
+    },
+    {
+      "partNumber": 298,
+      "partNameAsListed": "JAGDEESH PUR",
+      "publiclyListedElectorCount": 1073
+    },
+    {
+      "partNumber": 299,
+      "partNameAsListed": "JAGDEESH PUR",
+      "publiclyListedElectorCount": 1095
+    },
+    {
+      "partNumber": 300,
+      "partNameAsListed": "JAGDEESH PUR",
+      "publiclyListedElectorCount": 1151
+    },
+    {
+      "partNumber": 301,
+      "partNameAsListed": "ARAVALIYA",
+      "publiclyListedElectorCount": 839
+    },
+    {
+      "partNumber": 302,
+      "partNameAsListed": "ARVALIYA",
+      "publiclyListedElectorCount": 819
+    },
+    {
+      "partNumber": 303,
+      "partNameAsListed": "PARAVALIYA SANI",
+      "publiclyListedElectorCount": 641
+    },
+    {
+      "partNumber": 304,
+      "partNameAsListed": "VISHANKHEDI",
+      "publiclyListedElectorCount": 596
+    },
+    {
+      "partNumber": 305,
+      "partNameAsListed": "PAREVAKHEDA",
+      "publiclyListedElectorCount": 747
+    },
+    {
+      "partNumber": 306,
+      "partNameAsListed": "PAREVAKHEDA",
+      "publiclyListedElectorCount": 829
+    },
+    {
+      "partNumber": 307,
+      "partNameAsListed": "LAMBAKHEDA",
+      "publiclyListedElectorCount": 802
+    },
+    {
+      "partNumber": 308,
+      "partNameAsListed": "lambakheda",
+      "publiclyListedElectorCount": 550
+    },
+    {
+      "partNumber": 309,
+      "partNameAsListed": "LAMBAKHEDA",
+      "publiclyListedElectorCount": 935
+    },
+    {
+      "partNumber": 310,
+      "partNameAsListed": "LAMBAKHEDA",
+      "publiclyListedElectorCount": 782
+    },
+    {
+      "partNumber": 311,
+      "partNameAsListed": "LAMBAKHEDA",
+      "publiclyListedElectorCount": 894
+    },
+    {
+      "partNumber": 312,
+      "partNameAsListed": "LAMBAKHEDA",
+      "publiclyListedElectorCount": 867
+    }
+  ]
+}
